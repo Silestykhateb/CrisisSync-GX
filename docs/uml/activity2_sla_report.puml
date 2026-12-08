@@ -1,0 +1,79 @@
+@startuml
+title Activity 2 - Generate and View SLA Compliance Report
+
+|System Administrator|
+|Month-End Scheduler|
+|ReportsController|
+|SLAReportService|
+
+|SLAReportService|
+start
+if (Trigger?) then ([on demand])
+  |System Administrator|
+  :Select a month and request SLA Compliance Report;
+  |ReportsController|
+  :Send generation request to server;
+  |SLAReportService|
+  if (Role check?) then ([role is Administrator])
+    |SLAReportService|
+    if (Month check?) then ([selected month is past])
+      |SLAReportService|
+      :Set trigger to on demand;
+    else ([current or future month])
+      |SLAReportService|
+      :Reject request;
+      |ReportsController|
+      :Show "Reports can be generated only for completed months";
+      stop
+    endif
+  else ([role is not Administrator])
+    |SLAReportService|
+    :Reject request without generating a report;
+    stop
+  endif
+else ([automatic])
+  |Month-End Scheduler|
+  :Fire at the end of the calendar month;
+  |SLAReportService|
+  :Set trigger to automatic for the month that ended;
+endif
+
+|SLAReportService|
+repeat
+  :Select non-cancelled incidents whose last task\nreached Completed within the month;
+  :Compute per incident type: average, count and longest\nduration from incident opening to last task completion;
+  :Mark incident types without such incidents as "N/A";
+backward :Discard partial results, wait 10 minutes,\nincrement retry counter;
+repeat while (Retry needed?) is ([generation failed AND automatic AND retries < 3]) not ([no retry needed])
+
+if (Generation result?) then ([generation succeeded])
+  |SLAReportService|
+  if (Trigger type?) then ([on demand])
+    |SLAReportService|
+    fork
+      :Store report with generation timestamp and trigger;
+    fork again
+      :Send report to Administrator station;
+    end fork
+    |ReportsController|
+    :Display report as chart and table;
+  else ([automatic])
+    |SLAReportService|
+    :Store report with generation timestamp and trigger;
+    :Make report available in View Management Reports;
+  endif
+else ([generation failed])
+  |SLAReportService|
+  :Discard partial results and log failure;
+  if (Trigger type?) then ([on demand])
+    |SLAReportService|
+    :Send failure notice;
+    |ReportsController|
+    :Show "Report generation failed - please retry";
+  else ([automatic AND retries = 3])
+    |SLAReportService|
+    :Alert Administrator at next login;
+  endif
+endif
+stop
+@enduml
