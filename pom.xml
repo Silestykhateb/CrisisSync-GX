@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>il.ac.braude</groupId>
+    <artifactId>crisissync-parent</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>CrisisSync - Assignment 2 (Group 15)</name>
+
+    <modules>
+        <!-- OCSF base classes of the course framework (unchanged) -->
+        <module>ocsf</module>
+        <!-- Shared entities and message protocol (used by client and server) -->
+        <module>common</module>
+        <!-- Server: OCSF server, services, DAO / JDBC (the only module with MySQL) -->
+        <module>server</module>
+        <!-- Client: JavaFX screens and client controllers (no MySQL) -->
+        <module>client</module>
+    </modules>
+</project>
