@@ -28,3 +28,12 @@ replay_pid*
 # Visual Paradigm temporary and backup files
 *.vpp.lck
 *.vpp.bak_*
+
+# Assignment 2 - required entries
+*.iml
+target/
+out/
+*.vpp.bak
+
+# Keep the project libraries in lib/ (*.jar is ignored above)
+!lib/*.jar
