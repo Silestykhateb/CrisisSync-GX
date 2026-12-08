@@ -1,0 +1,66 @@
+@startuml
+title Activity 1 - Reserve Resource Package and Report Task Completion
+
+|Dispatcher|
+|Field Commander|
+|ReservationController|
+|ReservationService|
+|TaskLifecycleService|
+
+|Dispatcher|
+start
+:Select Ready task on live status screen;
+:Select one resource per slot and confirm;
+
+|ReservationController|
+:Validate that every slot is filled;
+:Send reservation request to server;
+
+|ReservationService|
+if (Task state?) then ([task is Ready])
+  :Open transaction;
+  :Run conditional UPDATE for every resource\nin ascending resource-ID order\n(status = Available AND expected version);
+  if (All UPDATEs affected 1 row?) then ([all resources Available])
+    :Set resources to Reserved and task to Active;
+    :Write audit entries;
+    :Commit transaction;
+    fork
+      :Push update to all stations;
+    fork again
+      :Notify Field Commander and crew members;
+    end fork
+    |ReservationController|
+    :Show task as Active;
+    |Field Commander|
+    :Report task completion;
+    |TaskLifecycleService|
+    if (Reporter check?) then ([reporter is the task's Field Commander])
+      :Open transaction;
+      :Set task to Completed;
+      fork
+        :Release every resource of the task;
+      fork again
+        :Advance dependent Blocked tasks\nwith all prerequisites Completed to Ready;
+      end fork
+      :Write audit entries;
+      :Commit transaction;
+      :Push update to all stations;
+    else ([reporter is not the task's Field Commander])
+      |TaskLifecycleService|
+      :Reject completion report;
+    endif
+  else ([some resource unavailable])
+    |ReservationService|
+    :Roll back transaction;
+    :Send failure message naming every unavailable resource;
+    |ReservationController|
+    :Show failure message and refresh resource statuses;
+  endif
+else ([task is not Ready])
+  |ReservationService|
+  :Reject request without changing any resource;
+  |ReservationController|
+  :Show rejection message;
+endif
+stop
+@enduml
