@@ -144,6 +144,7 @@ public class EquipmentScreen {
             Alert alert = new Alert(Alert.AlertType.WARNING, text, ButtonType.OK);
             alert.setTitle("Conflict");
             alert.setHeaderText("Conflict Alert");
+            alert.getDialogPane().setPrefWidth(600);     // wide enough for the whole message
             alert.show();
         });
         controller.setErrorHandler(text -> showMessage(text, "red"));
