@@ -1,0 +1,102 @@
+@startuml package_diagram
+' CrisisSync - Group 15 - Assignment 2, Part A: Package Diagram (S2.7, Bashar Haj)
+' Package names = the Java packages in the code (decision D3). Every dependency below is a real import
+' in the code. Dependencies point downward only: boundary -> control -> common / dao -> infrastructure.
+' There are no cycles.
+
+set separator none
+skinparam packageStyle folder
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam nodesep 60
+skinparam ranksep 70
+skinparam package {
+  BackgroundColor #FAFAFA
+  BorderColor #555555
+}
+skinparam arrow {
+  Color #333333
+  FontSize 11
+}
+
+title CrisisSync - Package Diagram (Group 15)
+
+' ---------- application layers (client on the left, server on the right) ----------
+package "client.boundary" as CB #E3F2FD {
+}
+package "server.boundary" as SB #E3F2FD {
+}
+package "client.control" as CC #E8F5E9 {
+}
+package "server.control" as SC #E8F5E9 {
+}
+package "common.protocol" as CP #F3E5F5 {
+}
+package "server.dao" as SD #FFF3E0 {
+}
+package "common.entity" as CE #F3E5F5 {
+}
+
+' ---------- infrastructure (libraries), bottom row ----------
+package "javafx" as FX #ECEFF1 {
+}
+package "ocsf" as OCSF #ECEFF1 {
+}
+package "jdbc" as JDBC #ECEFF1 {
+}
+
+' ---------- layout only (invisible) ----------
+CB -[hidden]right- SB
+CC -[hidden]right- SC
+CP -[hidden]right- SD
+CE -[hidden]down- OCSF
+FX -[hidden]right- OCSF
+OCSF -[hidden]right- JDBC
+
+' ---------- client side ----------
+CB ..> CC : <<import>>
+CB ..> FX : <<import>>
+CB ..> CE : <<access>>
+CC ..> CE : <<import>>
+CC ..> CP : <<access>>
+CC ..> OCSF : <<import>>\n(ocsf.client)
+CC ..> FX : <<import>>
+
+' ---------- shared ----------
+CP ..> CE : <<import>>
+
+' ---------- server side ----------
+SB ..> SC : <<import>>
+SB ..> FX : <<import>>
+SC ..> SD : <<import>>
+SC ..> CP : <<import>>
+SC ..> CE : <<import>>
+SC ..> OCSF : <<import>>\n(ocsf.server)
+SC ..> JDBC : <<access>>\n(SQLException only)
+SD ..> CE : <<import>>
+SD ..> JDBC : <<access>>
+
+' ---------- notes ----------
+note right of CB
+  ClientApp, ConnectionScreen, EquipmentScreen.
+  Talks only to client.control. It only displays the
+  Equipment objects that EquipmentController hands it.
+end note
+
+note right of SB
+  ServerApp, ServerMonitorScreen.
+  Talks only to server.control; never to server.dao.
+end note
+
+note right of SC
+  CrisisSyncServer, EquipmentService,
+  ServerEventListener. All SQL is in server.dao.
+end note
+
+legend bottom
+  <<import>> : the package builds its own public classes on these names (extends them or uses them in public methods)
+  <<access>> : the package uses these names only inside its classes (they are not re-exported)
+  All dependencies point one way (downward). There are no cycles.
+endlegend
+
+@enduml
