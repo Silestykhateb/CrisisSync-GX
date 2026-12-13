@@ -222,20 +222,25 @@ package "ocsf.client" {
 
 package "client.control" {
 
-  abstract class ServerMessageListener <<control>> {
-    + onMessage(message: Message) {abstract}
-    + onConnectionLost(reason: String) {abstract}
-  }
+abstract class ServerMessageListener <<control>> {
+  {abstract} + onMessage(message: Message): void
+  {abstract} + onConnectionLost(reason: String): void
+}
 
-  class CrisisSyncClient <<control>> {
-    + CrisisSyncClient(host: String, port: int, listener: ServerMessageListener)
-    + connect()
-    + send(message: Message)
-    + disconnect()
-    # handleMessageFromServer(msg: Object)
-    # connectionException(exception: Exception)
-    # connectionClosed()
-  }
+
+class CrisisSyncClient <<control>> {
+  - closingOnPurpose: boolean
+  + CrisisSyncClient(host: String, port: int, listener: ServerMessageListener)
+  + connect(): void
+  + send(message: Message): void
+  + disconnect(): void
+  # handleMessageFromServer(msg: Object): void
+  # connectionException(exception: Exception): void
+  # connectionClosed(): void
+  - reportLoss(reason: String): void
+  {static} - localHostName(): String
+}
+
 
 class EquipmentController <<control>> {
   + connect(host: String, port: int)
@@ -245,6 +250,15 @@ class EquipmentController <<control>> {
   + disconnect()
   + onMessage(message: Message)
   + onConnectionLost(reason: String)
+
++ getEquipment(): ObservableList<Equipment>
++ setSuccessHandler(handler: Consumer<String>)
++ setConflictHandler(handler: Consumer<String>)
++ setErrorHandler(handler: Consumer<String>)
++ setConnectionLostHandler(handler: Consumer<String>)
++ setFullTableHandler(handler: Runnable)
+
+
 }
 
 }
@@ -263,21 +277,39 @@ package "javafx.application" {
 
 package "client.boundary" {
 
-  class ClientApp <<boundary>> {
-    + start(primaryStage: Stage)
-    + stop()
-    + {static} main(args: String[])
-  }
 
-  class ConnectionScreen <<boundary>> {
-    - onConnect()
-  }
+class ClientApp <<boundary>> {
+  - controller: EquipmentController
+  + start(primaryStage: Stage): void
+  - showConnectionScreen(): void
+  - showEquipmentScreen(serverAddress: String): void
+  + stop(): void
+  {static} + main(args: String[]): void
+}
 
-  class EquipmentScreen <<boundary>> {
-    - onLoad()
-    - onFilter()
-    - onUpdate()
-  }
+
+
+class ConnectionScreen <<boundary>> {
+  + ConnectionScreen(controller: EquipmentController, onConnected: Consumer<String>)
+  + getView(): Parent
+  - buildLayout(): VBox
+  - onConnect()
+  - showMessage(text: String, color: String)
+}
+
+
+class EquipmentScreen <<boundary>> {
+  + EquipmentScreen(controller: EquipmentController, serverAddress: String, reconnectAction: Runnable)
+  - registerHandlers()
+  - onLoad()
+  - onFilter()
+  - onUpdate()
+  - resetFilters()
+  - clearSelection()
+  - showSelected()
+  - findInTable(equipmentId: Object): Equipment
+}
+
 }
 
 ClientApp --|> Application
@@ -417,5 +449,33 @@ note right of ResourceUtilizationLine
   resourceCount >= 0
   averageUtilizationPercent is between 0 and 100.
 end note
+
+' Strategy Pattern - Automatic Resource Allocation
+package "server.allocation" {
+
+  interface ResourceAllocationStrategy <<control>> {
+    + select(task: Task, candidates: List<Resource>): List<Resource>
+  }
+
+  class FirstAvailableStrategy <<control>> {
+    + select(task: Task, candidates: List<Resource>): List<Resource>
+  }
+
+  class NearestStationStrategy <<control>> {
+    + select(task: Task, candidates: List<Resource>): List<Resource>
+  }
+
+  class ResourceAllocator <<control>> {
+    - strategy: ResourceAllocationStrategy
+    + setStrategy(strategy: ResourceAllocationStrategy): void
+    + allocate(task: Task, candidates: List<Resource>): List<Resource>
+  }
+}
+
+FirstAvailableStrategy ..|> ResourceAllocationStrategy
+NearestStationStrategy ..|> ResourceAllocationStrategy
+ResourceAllocator --> ResourceAllocationStrategy : uses
+ResourceAllocator ..> Task : allocates for
+ResourceAllocationStrategy ..> Resource : selects
 
 @enduml
