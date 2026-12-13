@@ -132,4 +132,93 @@ ClientApp "1" -- "1" EquipmentController : creates
 ConnectionScreen "1" -- "1" EquipmentController : connects through
 EquipmentScreen "1" -- "1" EquipmentController : sends requests through
 
+
+package "ocsf.server" {
+  abstract class AbstractServer <<control>>
+}
+
+package "server.control" {
+
+  abstract class ServerEventListener <<control>> {
+    + onClientConnected(clientId: long, ip: String) {abstract}
+    + onClientHostName(clientId: long, hostName: String) {abstract}
+    + onClientDisconnected(clientId: long) {abstract}
+    + onLog(line: String) {abstract}
+  }
+
+  class EquipmentService <<control>> {
+    + EquipmentService(dao: EquipmentDAO, events: ServerEventListener)
+    + getAllEquipment(): List<Equipment>
+    + filterEquipment(filter: FilterRequest): List<Equipment>
+    + updateEquipment(request: UpdateEquipmentRequest, clientName: String): boolean
+  }
+
+  class CrisisSyncServer <<control>> {
+    + CrisisSyncServer(port: int, equipmentService: EquipmentService, events: ServerEventListener)
+    # serverStarted()
+    # serverStopped()
+    # clientConnected(client: ConnectionToClient)
+    # clientDisconnected(client: ConnectionToClient)
+    # clientException(client: ConnectionToClient, exception: Throwable)
+    # handleMessageFromClient(msg: Object, client: ConnectionToClient)
+    - handleUpdate(request: UpdateEquipmentRequest, client: ConnectionToClient, who: String)
+  }
+}
+
+CrisisSyncServer --|> AbstractServer
+CrisisSyncServer "1" -- "1" ServerEventListener : notifies
+CrisisSyncServer "1" -- "1" EquipmentService : delegates to
+EquipmentService "1" -- "1" ServerEventListener : logs to
+
+package "server.dao" {
+
+  abstract class EquipmentDAO <<control>> {
+    + findAll(): List<Equipment> {abstract}
+    + findByFilter(type: EquipmentType, status: EquipmentStatus): List<Equipment> {abstract}
+    + updateStatus(equipmentId: int, newStatus: EquipmentStatus, newStationId: int, expectedVersion: int): boolean {abstract}
+  }
+
+class DBConnection <<control>> {
+  + {static} getConnection(): Connection
+}
+
+class EquipmentDAOImpl <<control>> {
+  + findAll(): List<Equipment>
+  + findByFilter(type: EquipmentType, status: EquipmentStatus): List<Equipment>
+  + updateStatus(equipmentId: int, newStatus: EquipmentStatus, newStationId: int, expectedVersion: int): boolean
+}
+
+}
+
+EquipmentService "1" -- "1" EquipmentDAO : uses
+
+package "server.boundary" {
+
+  class ServerMonitorScreen <<boundary>> {
+    + ServerMonitorScreen(serviceFactory: Function<ServerEventListener, EquipmentService>)
+    + onClientConnected(clientId: long, ip: String)
+    + onClientHostName(clientId: long, hostName: String)
+    + onClientDisconnected(clientId: long)
+    + onLog(line: String)
+    + shutdown()
+    - startServer()
+    - stopServer()
+  }
+
+  class ServerApp <<boundary>> {
+    + start(stage: Stage)
+    + stop()
+    # createService(events: ServerEventListener): EquipmentService
+    + {static} main(args: String[])
+  }
+}
+
+ServerMonitorScreen --|> ServerEventListener
+ServerApp --|> Application
+
+ServerMonitorScreen "1" -- "0..1" CrisisSyncServer : starts and stops
+ServerApp "1" -- "1" ServerMonitorScreen : shows
+
+EquipmentDAOImpl --|> EquipmentDAO
+EquipmentDAOImpl .. DBConnection : uses
 @enduml
