@@ -1,6 +1,7 @@
 package server.boundary;
 
-import server.dao.EquipmentDAO;
+import server.control.EquipmentService;
+import server.control.ServerEventListener;
 import server.dao.FakeEquipmentDAO;
 
 /**
@@ -10,8 +11,8 @@ import server.dao.FakeEquipmentDAO;
 public class FakeServerApp extends ServerApp {
 
     @Override
-    protected EquipmentDAO createDao() {
-        return new FakeEquipmentDAO();
+    protected EquipmentService createService(ServerEventListener events) {
+        return new EquipmentService(new FakeEquipmentDAO(), events);
     }
 
     public static void main(String[] args) {

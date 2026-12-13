@@ -26,7 +26,6 @@ import javafx.scene.layout.VBox;
 import server.control.CrisisSyncServer;
 import server.control.EquipmentService;
 import server.control.ServerEventListener;
-import server.dao.EquipmentDAO;
 
 import java.io.IOException;
 import java.net.Inet4Address;
@@ -47,6 +46,8 @@ import java.util.function.Function;
  * the concurrency and audit log, and Start / Stop with the port.
  * Receives the server events as a ServerEventListener (Observer pattern). The server calls these methods
  * on OCSF threads, so every screen change goes through Platform.runLater(...) (section 8.6 note 2).
+ * The screen knows only <<control>> classes: it gets a recipe that builds the EquipmentService, and never sees
+ * the DAO (section 8.2.2: boundary classes never talk to the data layer).
  */
 public class ServerMonitorScreen extends ServerEventListener {
 
@@ -61,7 +62,7 @@ public class ServerMonitorScreen extends ServerEventListener {
     private static final String BLUE = "-fx-text-fill: #1565c0;";
     private static final String ORANGE = "-fx-text-fill: #b26a00;";
 
-    private final EquipmentDAO dao;
+    private final Function<ServerEventListener, EquipmentService> serviceFactory; // builds the service for this screen
     private CrisisSyncServer server; // null while stopped
     private volatile boolean closing; // true once the window is closing: no more screen updates
 
@@ -79,8 +80,8 @@ public class ServerMonitorScreen extends ServerEventListener {
     private final ScrollPane logScroll = new ScrollPane(logLines);
     private final BorderPane root = new BorderPane();
 
-    public ServerMonitorScreen(EquipmentDAO dao) {
-        this.dao = dao;
+    public ServerMonitorScreen(Function<ServerEventListener, EquipmentService> serviceFactory) {
+        this.serviceFactory = serviceFactory;
         buildLayout();
         showStopped();
         refreshConnectedCount();
@@ -156,7 +157,7 @@ public class ServerMonitorScreen extends ServerEventListener {
             return;
         }
         clearClients(); // a new run numbers its clients from #1 again
-        CrisisSyncServer newServer = new CrisisSyncServer(port, new EquipmentService(dao, this), this);
+        CrisisSyncServer newServer = new CrisisSyncServer(port, serviceFactory.apply(this), this);
         try {
             newServer.listen();
         } catch (IOException e) {
