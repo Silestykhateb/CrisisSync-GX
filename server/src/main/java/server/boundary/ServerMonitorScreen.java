@@ -160,9 +160,11 @@ public class ServerMonitorScreen extends ServerEventListener {
         EquipmentService service;
         try {
             service = serviceFactory.apply(this); // ServerApp: the MySQL DAO; FakeServerApp: the in-memory test DAO
-        } catch (RuntimeException e) {
+            service.getAllEquipment();            // checks the database before any client connects (logs the SELECT)
+        } catch (Exception e) {                   // e.g. MySQL is not running, or DB_PASSWORD is not set
             onLog("START FAILED: " + e.getMessage());
-            showError("Could not prepare the equipment service.\n" + e.getMessage());
+            showError("Could not start the server: the database is not ready.\n" + e.getMessage()
+                    + "\nIs MySQL running, does crisissync_proto exist, and is DB_PASSWORD set?");
             return;
         }
         CrisisSyncServer newServer = new CrisisSyncServer(port, service, this);

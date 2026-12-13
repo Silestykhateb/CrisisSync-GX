@@ -4,6 +4,7 @@ import common.entity.Equipment;
 import common.protocol.FilterRequest;
 import common.protocol.UpdateEquipmentRequest;
 import server.dao.EquipmentDAO;
+import server.dao.EquipmentDAOImpl;
 
 import java.sql.SQLException;
 import java.util.List;
@@ -17,6 +18,12 @@ public class EquipmentService {
     private final EquipmentDAO dao;
     private final ServerEventListener events;
 
+    /** The real server: the MySQL DAO of Student 1 (crisissync_proto, password from DB_PASSWORD). */
+    public EquipmentService(ServerEventListener events) {
+        this(new EquipmentDAOImpl(), events);
+    }
+
+    /** Tests and demos: any DAO, for example FakeEquipmentDAO (no MySQL needed). */
     public EquipmentService(EquipmentDAO dao, ServerEventListener events) {
         this.dao = dao;
         this.events = events;

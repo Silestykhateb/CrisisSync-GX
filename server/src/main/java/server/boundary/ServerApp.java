@@ -31,14 +31,13 @@ public class ServerApp extends Application {
     }
 
     /**
-     * Builds the EquipmentService that reports to the given listener (the monitor screen).
+     * Builds the EquipmentService that reports to the given listener (the monitor screen), on the MySQL DAO.
      * The DAO is chosen inside server.control, so this <<boundary>> class never sees the data layer.
-     * Until Student 1's EquipmentDAOImpl is in the repository, run FakeServerApp (server/src/test), which
-     * builds the service on FakeEquipmentDAO. On integration (S2.9) this becomes: return new EquipmentService(events);
+     * MySQL must run on this computer with the database crisissync_proto, and DB_PASSWORD must be set.
+     * FakeServerApp (server/src/test) overrides this method to run on FakeEquipmentDAO, without MySQL.
      */
     protected EquipmentService createService(ServerEventListener events) {
-        throw new IllegalStateException(
-                "EquipmentDAOImpl is not in the project yet - run server.boundary.FakeServerApp (test folder)");
+        return new EquipmentService(events);
     }
 
     public static void main(String[] args) {
