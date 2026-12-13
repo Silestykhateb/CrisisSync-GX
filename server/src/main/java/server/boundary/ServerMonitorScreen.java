@@ -157,7 +157,15 @@ public class ServerMonitorScreen extends ServerEventListener {
             return;
         }
         clearClients(); // a new run numbers its clients from #1 again
-        CrisisSyncServer newServer = new CrisisSyncServer(port, serviceFactory.apply(this), this);
+        EquipmentService service;
+        try {
+            service = serviceFactory.apply(this); // ServerApp: the MySQL DAO; FakeServerApp: the in-memory test DAO
+        } catch (RuntimeException e) {
+            onLog("START FAILED: " + e.getMessage());
+            showError("Could not prepare the equipment service.\n" + e.getMessage());
+            return;
+        }
+        CrisisSyncServer newServer = new CrisisSyncServer(port, service, this);
         try {
             newServer.listen();
         } catch (IOException e) {
