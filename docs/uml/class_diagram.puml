@@ -140,6 +140,48 @@ class Reservation <<entity>> {
   + isActive(): boolean
 }
 
+class AuditEntry <<entity>> {
+  - auditId: int
+  - action: String
+  - targetType: String
+  - targetId: int
+  - performedBy: String
+  - occurredAt: LocalDateTime
+  - details: String
+}
+
+enum ReportTrigger <<entity>> {
+  Automatic
+  OnDemand
+}
+
+class SLAReport <<entity>> {
+  - reportId: int
+  - reportMonth: YearMonth
+  - generatedAt: LocalDateTime
+  - trigger: ReportTrigger
+}
+
+class SLAReportLine <<entity>> {
+  - incidentType: IncidentType
+  - completedIncidentCount: int
+  - averageCompletionMinutes: Double
+}
+
+class ResourceUtilizationReport <<entity>> {
+  - reportId: int
+  - reportMonth: YearMonth
+  - generatedAt: LocalDateTime
+  - trigger: ReportTrigger
+}
+
+class ResourceUtilizationLine <<entity>> {
+  - equipmentType: EquipmentType
+  - crewRole: CrewRole
+  - resourceCount: int
+  - averageUtilizationPercent: double
+}
+
 }
 
 package "common.protocol" {
@@ -352,6 +394,28 @@ note on link
   A reserved CrewMember cannot be assigned to
   another active task.
   Resource reservation does not block user login.
+end note
+Task "1" -- "0..*" Reservation : has
+Resource "1" -- "0..*" Reservation : reserved through
+
+note right of Reservation
+  Each reservation links one Task to one Resource.
+  A Resource may have many past reservations,
+  but at most one active reservation at a time.
+end note
+
+Station "1" -- "0..*" Equipment : stores
+Station "0..1" -- "0..*" CrewMember : assigned to
+
+SLAReport "1" *-- "5" SLAReportLine : contains
+
+ResourceUtilizationReport "1" *-- "1..*" ResourceUtilizationLine : contains
+
+note right of ResourceUtilizationLine
+  Exactly one of equipmentType or crewRole
+  must be specified, never both.
+  resourceCount >= 0
+  averageUtilizationPercent is between 0 and 100.
 end note
 
 @enduml
