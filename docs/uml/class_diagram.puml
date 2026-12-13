@@ -28,6 +28,118 @@ package "common.entity" {
     - lastStatusUpdate: LocalDateTime
     - version: int
   }
+  enum UserRole <<entity>> {
+    SystemAdministrator
+    LogisticsAndResourcesOfficer
+    Dispatcher
+    FieldCommander
+    FieldCrewMember
+  }
+
+  abstract class User <<entity>> {
+    - userId: int
+    - username: String
+    - passwordHash: String
+    - role: UserRole
+    - active: boolean
+    - failedLoginAttempts: int
+    - lockedUntil: LocalDateTime
+    + isAccountLocked(at: LocalDateTime): boolean
+  }
+
+enum IncidentType <<entity>> {
+  BuildingCollapse
+  Fire
+  RoadAccident
+  HazmatLeak
+  NaturalDisaster
+}
+
+enum IncidentStatus <<entity>> {
+  Open
+  Closed
+  Cancelled
+}
+
+class Incident <<entity>> {
+  - incidentId: int
+  - name: String
+  - type: IncidentType
+  - location: String
+  - openedAt: LocalDateTime
+  - closedAt: LocalDateTime
+  - status: IncidentStatus
+}
+
+enum TaskState <<entity>> {
+  Blocked
+  Ready
+  Active
+  Completed
+  Cancelled
+}
+
+class Task <<entity>> {
+  - taskId: int
+  - name: String
+  - estimatedDurationMinutes: int
+  - state: TaskState
+  - startedAt: LocalDateTime
+  - completedAt: LocalDateTime
+}
+
+enum CrewRole <<entity>> {
+  Paramedic
+  HeavyMechanicalEquipmentOperator
+  Firefighter
+  HazmatSpecialist
+  Rescuer
+  FieldCommander
+}
+
+class ResourcePackage <<entity>> {
+  - packageId: int
+  + hasExactlyOneFieldCommander(): boolean
+}
+
+class PackageSlot <<entity>> {
+  - slotId: int
+  - requiredEquipmentType: EquipmentType
+  - requiredCrewRole: CrewRole
+  - quantity: int
+}
+
+enum CrewStatus <<entity>> {
+  Available
+  Reserved
+  Unavailable
+}
+
+abstract class Resource <<entity>> {
+  + isReservable(): boolean
+}
+
+class CrewMember <<entity>> {
+  - crewMemberId: int
+  - fullName: String
+  - role: CrewRole
+  - status: CrewStatus
+  - currentLocation: String
+}
+
+class Station <<entity>> {
+  - stationId: int
+  - name: String
+  - location: String
+}
+
+class Reservation <<entity>> {
+  - reservationId: int
+  - reservedAt: LocalDateTime
+  - releasedAt: LocalDateTime
+  + isActive(): boolean
+}
+
 }
 
 package "common.protocol" {
@@ -221,4 +333,25 @@ ServerApp "1" -- "1" ServerMonitorScreen : shows
 
 EquipmentDAOImpl --|> EquipmentDAO
 EquipmentDAOImpl .. DBConnection : uses
+
+Incident "1" *-- "0..*" Task : contains
+Task "0..*" -- "0..*" Task : depends on
+
+Task "1" *-- "1" ResourcePackage : requires
+ResourcePackage "1" *-- "1..*" PackageSlot : contains
+
+Equipment --|> Resource
+CrewMember --|> Resource
+
+
+User "0..1" -- "0..1" CrewMember : represents same person
+
+note on link
+  Field Commander and Field Crew Member can be
+  both system users and personnel resources.
+  A reserved CrewMember cannot be assigned to
+  another active task.
+  Resource reservation does not block user login.
+end note
+
 @enduml
