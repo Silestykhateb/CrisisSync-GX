@@ -1,0 +1,135 @@
+@startuml
+title CrisisSync - ECB Class Diagram
+
+skinparam classAttributeIconSize 0
+
+package "common.entity" {
+
+  enum EquipmentType <<entity>> {
+    Ambulance
+    FireTruck
+    Bulldozer
+    DecontaminationTent
+    Generator
+  }
+
+  enum EquipmentStatus <<entity>> {
+    Available
+    Reserved
+    OutOfService
+  }
+
+  class Equipment <<entity>> {
+    - equipmentId: int
+    - equipmentType: EquipmentType
+    - status: EquipmentStatus
+    - currentStationId: int
+    - engineHours: int
+    - lastStatusUpdate: LocalDateTime
+    - version: int
+  }
+}
+
+package "common.protocol" {
+
+  enum MessageType <<entity>> {
+    CLIENT_HELLO
+    GET_ALL_EQUIPMENT
+    FILTER_EQUIPMENT
+    UPDATE_EQUIPMENT
+    EQUIPMENT_LIST
+    UPDATE_SUCCESS
+    CONFLICT
+    EQUIPMENT_CHANGED
+    ERROR
+  }
+
+  class Message <<entity>> {
+    - type: MessageType
+    - payload: Object
+  }
+
+  class FilterRequest <<entity>> {
+    - type: EquipmentType
+    - status: EquipmentStatus
+  }
+
+  class UpdateEquipmentRequest <<entity>> {
+    - equipmentId: int
+    - newStatus: EquipmentStatus
+    - newStationId: int
+    - expectedVersion: int
+  }
+}
+
+package "ocsf.client" {
+  abstract class AbstractClient <<control>>
+}
+
+package "client.control" {
+
+  abstract class ServerMessageListener <<control>> {
+    + onMessage(message: Message) {abstract}
+    + onConnectionLost(reason: String) {abstract}
+  }
+
+  class CrisisSyncClient <<control>> {
+    + CrisisSyncClient(host: String, port: int, listener: ServerMessageListener)
+    + connect()
+    + send(message: Message)
+    + disconnect()
+    # handleMessageFromServer(msg: Object)
+    # connectionException(exception: Exception)
+    # connectionClosed()
+  }
+
+class EquipmentController <<control>> {
+  + connect(host: String, port: int)
+  + loadAll()
+  + filter(type: EquipmentType, status: EquipmentStatus)
+  + update(selected: Equipment, newStatus: EquipmentStatus, newStationId: int)
+  + disconnect()
+  + onMessage(message: Message)
+  + onConnectionLost(reason: String)
+}
+
+}
+
+EquipmentController --|> ServerMessageListener
+EquipmentController "1" -- "1" CrisisSyncClient : uses
+EquipmentController "1" -- "0..*" Equipment : holds table of
+
+CrisisSyncClient --|> AbstractClient
+CrisisSyncClient "1" -- "1" ServerMessageListener : notifies
+
+
+package "javafx.application" {
+  abstract class Application <<boundary>>
+}
+
+package "client.boundary" {
+
+  class ClientApp <<boundary>> {
+    + start(primaryStage: Stage)
+    + stop()
+    + {static} main(args: String[])
+  }
+
+  class ConnectionScreen <<boundary>> {
+    - onConnect()
+  }
+
+  class EquipmentScreen <<boundary>> {
+    - onLoad()
+    - onFilter()
+    - onUpdate()
+  }
+}
+
+ClientApp --|> Application
+
+ClientApp "1" -- "1" EquipmentController : creates
+ConnectionScreen "1" -- "1" EquipmentController : connects through
+EquipmentScreen "1" -- "1" EquipmentController : sends requests through
+
+@enduml
