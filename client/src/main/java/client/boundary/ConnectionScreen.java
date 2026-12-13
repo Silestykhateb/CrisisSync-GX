@@ -54,6 +54,7 @@ public class ConnectionScreen {
         connectButton.setDefaultButton(true);           // Enter = Connect
         connectButton.setOnAction(event -> onConnect());
 
+        messageLabel.setWrapText(true);                  // long error reasons wrap to a second line
         VBox box = new VBox(14, title, form, connectButton, messageLabel);
         box.setAlignment(Pos.CENTER_LEFT);
         box.setPadding(new Insets(20));
@@ -87,9 +88,10 @@ public class ConnectionScreen {
                 controller.connect(host, port);
                 Platform.runLater(() -> onConnected.accept(host + ":" + port));
             } catch (Exception e) {
+                String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 Platform.runLater(() -> {
                     connectButton.setDisable(false);
-                    showMessage("Server unreachable - check the IP and port.", "red");
+                    showMessage("Server unreachable - check the IP and port (" + reason + ").", "red");
                 });
             }
         }, "connect-thread");

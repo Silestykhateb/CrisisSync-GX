@@ -5,6 +5,7 @@ import common.entity.Equipment;
 import common.entity.EquipmentStatus;
 import common.entity.EquipmentType;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -22,6 +23,7 @@ import javafx.scene.layout.VBox;
 
 import java.io.IOException;
 import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 import java.util.function.Function;
 
 /**
@@ -104,6 +106,8 @@ public class EquipmentScreen {
                 showSelected();
             }
         });
+        // N2: every time the table content is replaced, check whether the selected item is now outdated
+        controller.getEquipment().addListener((ListChangeListener<Equipment>) change -> showSelected());
         VBox.setVgrow(table, Priority.ALWAYS);
 
         // update row
@@ -224,10 +228,29 @@ public class EquipmentScreen {
     private void showSelected() {
         if (selectedItem == null) {
             selectedLabel.setText("Selected: none");
-        } else {
-            selectedLabel.setText("Selected: item " + selectedItem.getEquipmentId()
-                    + " (" + selectedItem.getStatus() + ", version " + selectedItem.getVersion() + ")");
+            selectedLabel.setStyle("");
+            return;
         }
+        String text = "Selected: item " + selectedItem.getEquipmentId()
+                + " (" + selectedItem.getStatus() + ", version " + selectedItem.getVersion() + ")";
+        Equipment current = findInTable(selectedItem.getEquipmentId());
+        if (current != null && current.getVersion() > selectedItem.getVersion()) {
+            // The update will still send the version the user SAW; the server will answer CONFLICT (D1).
+            selectedLabel.setText(text + " - the table has changed since you selected it");
+            selectedLabel.setStyle("-fx-text-fill: darkorange; -fx-font-weight: bold;");
+        } else {
+            selectedLabel.setText(text);
+            selectedLabel.setStyle("");
+        }
+    }
+
+    private Equipment findInTable(Object equipmentId) {
+        for (Equipment item : controller.getEquipment()) {
+            if (Objects.equals(item.getEquipmentId(), equipmentId)) {
+                return item;
+            }
+        }
+        return null;
     }
 
     private void showMessage(String text, String color) {
