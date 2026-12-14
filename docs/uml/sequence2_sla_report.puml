@@ -1,0 +1,111 @@
+@startuml
+title Sequence 2 - Producing and viewing SLA Compliance Reports (UC-07, UC-05)
+
+hide footbox
+skinparam sequenceMessageAlign center
+
+actor "System Administrator" as Admin
+boundary "reportsScreen : ReportsScreen" as RS
+control "reportsController : ReportsController" as RC
+control "client : CrisisSyncClient" as CL
+control "server : CrisisSyncServer" as SV
+control "scheduler : MonthEndScheduler" as MS
+control "slaService : SLAReportService" as SS
+control "incidentDAO : IncidentDAO" as IDAO
+control "reportDAO : ReportDAO" as RDAO
+
+== FR-16: on-demand generation for a selected past month ==
+
+Admin -> RS ++ : onGenerate(month)
+RS -> RC ++ : requestReport(month)
+RC -> CL ++ : send(message)
+CL -> SV ++ : handleMessageFromClient(msg, client)
+note right of SV : OCSF: the request travels to the server\nas a Message object over TCP
+SV -> SS ++ : generateMonthlyReport(month, OnDemand)
+
+alt the requesting user is not a System Administrator (FR-22)
+  SS --> SV : rejected
+else month is the current month or a future month (FR-20)
+  SS --> SV : rejected
+else month is a completed past month
+  SS -> IDAO ++ : findHistory()
+  IDAO --> SS -- : incidents
+
+  create entity "report : SLAReport" as R
+  SS -> R : <<create>>
+  note right of R : reportMonth = month\ngeneratedAt = now\ntrigger = OnDemand (FR-21)
+
+  loop for each IncidentType (5 types)
+    create entity "line : SLAReportLine" as L
+    SS -> L : <<create>>
+    note right of L : FR-17: average time from the opening of the incident\nto the completion of its last task\nFR-18: only non-cancelled incidents whose last task\nwas completed in that month\nFR-19: no such incident -> average = null, shown as "N/A"
+  end
+
+  alt all 5 lines were computed
+    SS -> RDAO ++ : saveSLAReport(report)
+    deactivate RDAO
+    SS --> SV : report
+  else the computation failed, e.g. the database is unavailable (FR-23)
+    SS -> L !! : <<destroy>>
+    SS -> R !! : <<destroy>>
+    note over SS : the partial results are discarded:\nno partial report is stored
+    SS --> SV : generation failed
+  end
+end
+deactivate SS
+
+SV -> SV : reply(client, message)
+SV --> CL -- : message
+CL --> RC -- : result
+RC --> RS -- : result
+
+alt an SLAReport was returned
+  RS -> RS : showReport(report)
+else the request was rejected (FR-20, FR-22)
+  note over RS : "Reports can be generated only for completed months"
+else the generation failed (FR-24)
+  note over RS : "Report generation failed - please retry"\n(the Generate action stays available)
+end
+deactivate RS
+
+== FR-15: automatic generation at the end of every month ==
+
+[-> MS : generateScheduledReport(month)
+activate MS
+note right of MS : the server clock passed the end of the month;\nmonth = the month that has just ended
+MS -> SS ++ : generateMonthlyReport(month, Automatic)
+
+loop attempt 1 to 3, until the report is stored (NFR-07)
+  ref over SS, RDAO : the same steps as the branch "month is a completed past month" above:\nfindHistory(), <<create>> SLAReport (trigger = Automatic),\n5 x <<create>> SLAReportLine, saveSLAReport(report);\na failed attempt discards its partial results (FR-23)
+  opt the attempt failed and attempt < 3
+    note over SS : wait 10 minutes before the next attempt (NFR-07)
+  end
+end
+
+SS --> MS -- : report / generation failed
+opt all 3 attempts failed
+  note over MS : no report is stored for the month;\nthe Administrator is alerted at the next login
+end
+deactivate MS
+
+== FR-21, UC-05: viewing the stored reports of different months ==
+
+loop for each month the Administrator selects in the list of stored reports
+  Admin -> RS ++ : onView(month)
+  RS -> RC ++ : viewReport(month)
+  RC -> CL ++ : send(message)
+  CL -> SV ++ : handleMessageFromClient(msg, client)
+  SV -> SS ++ : getReport(month)
+  SS -> RDAO ++ : findSLAReportByMonth(month)
+  RDAO --> SS -- : report
+  SS --> SV -- : report
+  SV -> SV : reply(client, message)
+  SV --> CL -- : message
+  CL --> RC -- : report
+  RC --> RS -- : report
+  RS -> RS : showReport(report)
+  note over RS : shows the 5 lines with reportMonth,\ngeneratedAt and trigger (Automatic / OnDemand)
+  deactivate RS
+end
+
+@enduml
