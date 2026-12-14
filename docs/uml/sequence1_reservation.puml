@@ -1,0 +1,541 @@
+@startuml
+title CrisisSync - Sequence Diagram 1\nResource Reservation and Task Lifecycle
+
+hide footbox
+autonumber
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 65
+
+actor "Dispatcher A" as DA
+actor "Dispatcher B" as DB
+
+boundary "screenA : ReservationScreen" as RSA
+boundary "screenB : ReservationScreen" as RSB
+
+control "controllerA : ReservationController" as RCA
+control "controllerB : ReservationController" as RCB
+
+control "server : CrisisSyncServer" as Server
+control "reservation : ReservationService" as RS
+control "reservationWorkerB : ReservationService" as RSBService
+control "lifecycle : TaskLifecycleService" as TLS
+control "taskDAO : TaskDAO" as DAO
+control "audit : AuditService" as Audit
+entity "reservationEntry : Reservation" as RE
+entity "auditEntry : AuditEntry" as AE
+boundary "statusScreen : IncidentStatusScreen" as IS
+control "taskController : TaskController" as TC
+
+actor "Field Commander" as FC
+boundary "commanderScreen : CommanderDashboardScreen" as CS
+
+note over Server, Audit
+Full-system design - Decision D1
+Optimistic Locking with atomic transactions.
+Transaction details are conceptual design notes.
+end note
+
+alt A - Successful Resource Reservation
+
+    DA -> RSA : Select Ready task
+    RSA -> RSA : showAvailableResources()
+    DA -> RSA : Select resources and confirm
+    RSA -> RSA : onReserve()
+    RSA -> RCA : reservePackage(task, resourcePackage)
+    activate RCA
+
+    note right of RCA
+    Validate all package slots.
+    Exactly one Field Commander.
+    end note
+
+    RCA ->> Server : Reservation request
+    activate Server
+    Server -> RS : reservePackage(task, resourcePackage)
+    activate RS
+
+    note right of RS
+    Configure session innodb_lock_wait_timeout = 5.
+    Begin one SQL transaction on one connection.
+    end note
+    RS -> DAO : findById(taskId)
+    DAO --> RS : task
+
+    note right of RS
+    Guard task state atomically in this transaction.
+    Reject if task is not Ready or slots do not match.
+    Hold the task-state write lock until commit.
+    end note
+
+    loop Each resource in ascending resource-ID order while valid
+
+        note right of RS
+        Conditional UPDATE:
+        SET status = 'Reserved',
+        version = version + 1
+        WHERE resource_id = ?
+        AND status = 'Available'
+        AND version = ?
+
+        Expected result: 1 affected row.
+        On 0 rows or SQL error stop updates and roll back.
+        end note
+
+    end
+
+    alt Task guard and all resource updates succeed
+        loop Each reserved resource
+            create RE
+            RS -> RE : <<create>>
+        end
+        RS -> DAO : updateState(taskId, Active)
+        DAO --> RS : true
+
+        note right of RS
+        Record task start time,
+        task ID and reservation start times.
+        end note
+
+                loop Each resource update and task transition
+                    create AE
+                    RS -> AE : <<create>>
+                    RS -> Audit : recordAction(auditEntry)
+                end
+
+        alt Task update, audit and commit succeed
+        note right of RS
+        COMMIT entire transaction.
+        end note
+
+        RS --> Server : true
+
+        Server -> Server : sendToAllClients(message)
+
+        note right of Server
+        Broadcast committed states.
+        Notify Field Commander and crew.
+        Disconnected stations receive
+        a full snapshot on reconnection.
+        end note
+
+        Server -->> RCA : Reservation successful
+        RCA --> RSA : true
+
+        RSA -> RSA : showReservationResult(message)
+        RSA --> DA : Task Active
+        else Task update, audit or commit fails
+            note right of RS
+            Roll back entire transaction if still open.
+            Do not broadcast an unconfirmed outcome.
+            end note
+            RS --> Server : false
+            Server -->> RCA : Reservation failed
+            RCA --> RSA : false
+            RSA -> RSA : showReservationResult(message)
+            RSA --> DA : Refresh and retry
+        end
+
+        else Conflict, lock timeout or database failure
+
+            note over RS, Audit
+            ROLLBACK entire transaction.
+            No partial reservation.
+            Preserve authoritative task state.
+            If no concurrent state change, task remains Ready.
+            end note
+
+            RS -> Audit : recordAction(entry)
+
+            note right of Audit
+            Record failed reservation attempt
+            in a separate transaction.
+            end note
+
+            RS --> Server : false
+
+            Server -->> RCA : Reservation failed
+            RCA --> RSA : false
+
+            RSA -> RSA : showReservationResult(message)
+
+            note over RSA, RCA
+            Display failure reason.
+            Refresh resource statuses.
+            Allow Dispatcher to retry.
+            end note
+
+            RSA --> DA : Reservation failed
+
+        end
+
+    deactivate RS
+    deactivate Server
+    deactivate RCA
+
+else B - Race Condition (UC-15 / UC-16)
+
+    note over DA, DB
+    Both dispatchers select the same
+    Available resource with version v.
+    end note
+
+    par Reservation request A
+        DA -> RSA : Confirm reservation
+        RSA -> RCA : reservePackage(taskA, packageA)
+        activate RCA
+        RCA ->> Server : Reservation request A
+    else Reservation request B
+        DB -> RSB : Confirm reservation
+        RSB -> RCB : reservePackage(taskB, packageB)
+        activate RCB
+        RCB ->> Server : Reservation request B
+    end
+
+    activate Server
+    Server ->> RS : reservePackage(taskA, packageA)
+    activate RS
+    note right of RS
+    Transaction A: independent connection.
+    Configure 5-second lock wait timeout.
+    Guard Ready task inside transaction.
+    Conditional UPDATE succeeds: 1 row, v becomes v+1.
+    Row lock held until commit.
+    end note
+
+    Server ->> RSBService : reservePackage(taskB, packageB)
+    activate RSBService
+    note right of RSBService
+    Transaction B: separate connection and worker context.
+    Configure 5-second lock wait timeout.
+    Guard Ready task inside transaction.
+    Conditional UPDATE with version v waits for row lock.
+    end note
+
+    par Transaction A completes successfully
+        RS -> DAO : updateState(taskAId, Active)
+        DAO --> RS : true
+        loop Every resource update and task transition in A
+            RS -> Audit : recordAction(entry)
+        end
+        note right of RS
+        COMMIT A; release row locks.
+        end note
+        RS --> Server : true (Transaction A)
+        deactivate RS
+        Server -> Server : sendToAllClients(message)
+        Server -->> RCA : Reservation successful
+        RCA --> RSA : true
+        deactivate RCA
+        RSA -> RSA : showReservationResult(message)
+        RSA --> DA : Task Active - Winner
+    else Transaction B fails
+        alt A commits before B lock timeout
+            note right of RSBService
+            UPDATE resumes; version v no longer matches.
+            0 affected rows; conflict.
+            end note
+        else Lock wait exceeds 5 seconds
+            note right of RSBService
+            Abort on lock wait timeout.
+            end note
+        end
+        note right of RSBService
+        Explicit ROLLBACK of entire B transaction.
+        Task B stays Ready unless independently changed.
+        end note
+        RSBService -> Audit : recordAction(entry)
+        note right of Audit
+        Record rejection after rollback in separate transaction.
+        end note
+        RSBService --> Server : false (Transaction B)
+        deactivate RSBService
+        Server -->> RCB : Conflict or lock timeout response
+        RCB --> RSB : false
+        deactivate RCB
+        RSB -> RSB : showReservationResult(message)
+        RSB --> DB : Conflict Alert or retry message
+        note over RSB, RCB
+        Identify unavailable resources and refresh statuses.
+        end note
+    end
+    deactivate Server
+
+else C - Task Cancellation (UC-21 / UC-22)
+
+    DA -> IS : Select task and choose Cancel task
+    activate IS
+
+    note over IS, TC
+    Request authoritative dependency set from server.
+    Determine all direct and indirect non-final dependent tasks.
+    end note
+
+    alt Non-final dependent tasks exist
+        IS --> DA : Confirm cancellation of task\nand N dependent tasks (list IDs)
+    else No dependent tasks
+        IS --> DA : Confirm task cancellation
+    end
+
+    alt Dispatcher confirms
+
+        DA -> IS : Approve cancellation
+        IS -> TC : cancelTask(task)
+        activate TC
+
+        TC ->> Server : Cancellation request
+        activate Server
+
+        Server -> TLS : cancelTask(task)
+        activate TLS
+
+        note right of TLS
+        Verify Dispatcher authorization.
+        Begin one SQL transaction.
+        Guard base task state atomically.
+        Revalidate approved dependency set; if new tasks
+        need approval, abort and request confirmation again.
+        end note
+
+        TLS -> DAO : findById(taskId)
+        DAO --> TLS : task
+
+        alt Base task is Blocked, Ready or Active
+
+            TLS -> DAO : updateState(taskId, Cancelled)
+            DAO --> TLS : update result
+            note right of TLS
+            Abort on failed base-task update.
+            end note
+            TLS -> RS : releaseResources(task)
+            TLS -> Audit : recordAction(entry)
+            note right of TLS
+            Audit each base resource release in same transaction.
+            end note
+            loop Each approved dependent task while no failure
+
+                note right of TLS
+                Guard current dependent state atomically.
+                Skip final dependent tasks; abort on database error.
+                end note
+
+                alt Task is still non-final
+
+                    TLS -> DAO : updateState(taskId, Cancelled)
+                    DAO --> TLS : update result
+
+                    TLS -> RS : releaseResources(task)
+                    activate RS
+
+                    note right of RS
+                    Set reserved resources to Available.
+                    Record reservation end times.
+                    Increment affected resource versions.
+                    Use the same transaction.
+                    end note
+
+                    deactivate RS
+
+                    TLS -> Audit : recordAction(entry)
+
+                    loop Every released resource
+                        TLS -> Audit : recordAction(entry)
+                    end
+
+                else Dependent task reached a final state
+
+                    note right of TLS
+                    Exclude dependent task.
+                    Completed tasks remain Completed.
+                    Continue with remaining tasks.
+                    end note
+
+                end
+
+            end
+
+            alt All cancellation operations succeed
+
+                note right of TLS
+                COMMIT entire transaction.
+                Base task and eligible dependent
+                tasks are Cancelled atomically.
+                end note
+
+                TLS --> Server : true
+
+                Server -> Server : sendToAllClients(message)
+
+                note right of Server
+                Push updated task and resource states.
+                Notify released Field Commander
+                and crew members.
+                end note
+
+                Server -->> TC : Cancellation successful
+                TC --> IS : true
+                IS --> DA : Show cancelled tasks
+
+            else Transaction fails
+
+                note right of TLS
+                ROLLBACK entire transaction.
+                No task or resource state changes.
+                end note
+
+                TLS --> Server : false
+                Server -->> TC : Cancellation failed - retry
+                TC --> IS : false
+                IS --> DA : Show failure message
+
+            end
+
+        else Base task reached a final state
+
+            note right of TLS
+            ROLLBACK transaction.
+            Preserve current task state.
+            end note
+
+            TLS --> Server : false
+            Server -->> TC : Task already in final state
+            TC --> IS : false
+            IS -> IS : onRefresh()
+            IS --> DA : Show current task state
+
+        end
+
+        deactivate TLS
+        deactivate Server
+        deactivate TC
+
+    else Dispatcher declines
+
+        DA -> IS : Decline confirmation
+
+        note over IS, TC
+        No task or resource is changed.
+        No cancellation transaction starts.
+        end note
+
+        IS --> DA : Cancellation aborted
+
+    end
+
+    deactivate IS
+
+
+
+else D - Task Completion and Resource Release
+
+    FC -> CS : Report completion
+    CS -> CS : onReportTaskCompletion()
+    CS -> TC : completeTask(task, reporter)
+    activate TC
+
+    TC ->> Server : Completion request
+    activate Server
+
+    Server -> TLS : completeTask(task, reporter)
+    activate TLS
+
+    note right of TLS
+    Begin transaction and guard task state atomically.
+    Check assigned commander and prior completion record.
+    end note
+    alt Task is Active and reporter is assigned commander
+
+        note right of TLS
+        Record completion time and consumables.
+        end note
+
+        TLS -> DAO : updateState(taskId, Completed)
+        DAO --> TLS : true
+
+        TLS -> RS : releaseResources(task)
+        activate RS
+
+        note right of RS
+        Release every resource.
+        Set status to Available.
+        Record reservation end times.
+        Increment affected resource versions.
+        Use the same transaction.
+        end note
+
+        deactivate RS
+
+        TLS -> TLS : activateReadyDependentTasks(task)
+
+        note right of TLS
+        Atomically guard dependent task transitions.
+        Blocked tasks become Ready
+        when all prerequisites are Completed.
+        end note
+
+        loop Completion, resource releases and task transitions
+            TLS -> Audit : recordAction(entry)
+        end
+
+        alt Transaction succeeds
+
+            note right of TLS
+            COMMIT transaction.
+            end note
+
+            TLS --> Server : true
+            Server -> Server : sendToAllClients(message)
+            note right of Server
+            Notify Dispatchers of new Ready tasks.
+            Reconnecting stations receive a fresh snapshot.
+            end note
+            Server -->> TC : Completion successful
+            TC --> CS : true
+            CS --> FC : Task Completed
+
+        else Transaction fails
+
+            note right of TLS
+            ROLLBACK entire transaction.
+            Task remains Active.
+            Resources remain reserved.
+            end note
+
+            TLS --> Server : false
+            Server -->> TC : Completion failed - retry
+            TC --> CS : false
+
+        end
+
+    else Duplicate report by authorized commander
+
+        note right of TLS
+        End read-only transaction.
+        Idempotent acknowledgement.
+        No additional database changes.
+        end note
+
+        TLS --> Server : true
+        Server -->> TC : Already completed
+        TC --> CS : true
+
+    else Unauthorized reporter or invalid task state
+
+        note right of TLS
+        Roll back transaction; preserve task state.
+        Refresh current state if task is no longer Active.
+        end note
+        TLS -> Audit : recordAction(entry)
+        TLS --> Server : false
+        Server -->> TC : Completion rejected
+        TC --> CS : false
+        CS --> FC : Error message
+
+    end
+
+    deactivate TLS
+    deactivate Server
+    deactivate TC
+
+end
+
+@enduml
