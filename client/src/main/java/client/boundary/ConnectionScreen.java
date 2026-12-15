@@ -62,14 +62,14 @@ public class ConnectionScreen {
     }
 
     private void onConnect() {
-        String host = hostField.getText().trim();
+        String host = clean(hostField.getText());
         if (host.isEmpty()) {
             showMessage("Enter the server IP address.", "red");
             return;
         }
         int port;
         try {
-            port = Integer.parseInt(portField.getText().trim());
+            port = Integer.parseInt(clean(portField.getText()));
         } catch (NumberFormatException e) {
             showMessage("Port must be a whole number.", "red");
             return;
@@ -97,6 +97,14 @@ public class ConnectionScreen {
         }, "connect-thread");
         worker.setDaemon(true);
         worker.start();
+    }
+
+    /**
+     * Removes what is not part of an address: spaces and invisible Unicode format characters
+     * (direction marks such as U+200F, U+200E, and U+FEFF) that come with text copied from a chat.
+     */
+    private static String clean(String text) {
+        return text.replaceAll("[\\p{Cf}\\p{Z}\\s]", "");
     }
 
     private void showMessage(String text, String color) {
