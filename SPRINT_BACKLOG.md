@@ -128,17 +128,17 @@ Backlog priorities and ownership are proposed for Product Owner review. The actu
 | S4-04 | PB-08 | Integrate the real MySQL EquipmentDAO with the OCSF server and verify database operations with two clients | 6 | Ayman Serhan, Bashar Haj | Done |
 | S4-05 | PB-08 | Build and verify the executable server and client JAR files | 4 | Bashar Haj | In progress |
 | S4-06 | PB-08 | Run four-computer integration and concurrency tests | 6 | All team members | Pending |
-| S4-07 | PB-02 | Integrate all UML diagrams into G15_Assignment2.vpp | 8 | Silesty Khateb | Pending |
+| S4-07 | PB-02 | Integrate all UML diagrams into G15_Assignment2.vpp | 8 | Silesty Khateb & Bashar Haj| In progress |
 | S4-08 | PB-09 | Complete ARCHITECTURE.md and SPRINT_BACKLOG.md | 5 | Silesty Khateb | In progress |
-| S4-09 | PB-09 | Review and approve the Product Backlog | 2 | Bashar Haj | Pending |
+| S4-09 | PB-09 | Review and approve the Product Backlog | 2 | Bashar Haj | Done |
 | S4-10 | PB-08 | Prepare the final ZIP and verify Assignment 2 submission | 4 | Silesty Khateb | Pending |
 | S4-11 | PB-02 | Complete the Package Diagram (carried over from Sprint 1) | 4 | Bashar Haj | Done |
-| S4-12 | PB-01 | Complete the full ECB Class Diagram with the Strategy Design Pattern (carried over from Sprints 1 and 2) | 13 | Silesty Khateb | Done |
+| S4-12 | PB-01 | Complete the full ECB Class Diagram with the Strategy Design Pattern (carried over from Sprints 1 and 2) | 13 | Silesty Khateb | In progress |
 | S4-13 | PB-02 | Complete Sequence Diagram 2 for SLA report generation (carried over from Sprint 2) | 6 | Bashar Haj | Done |
 | S4-14 | PB-02 | Complete Sequence Diagram 1 for resource reservation and race condition (carried over from Sprint 2) | 6 | Ayman Serhan | Done |
 | S4-15 | PB-03 | Complete MySQL schema and demo reset scripts (carried over from Sprint 3) | 2 | Ayman Serhan | Done |
 | S4-16 | PB-04 | Complete concurrent equipment update tests on item 101 (carried over from Sprint 3) | 3 | Ayman Serhan | Done |
-| S4-17 | PB-02 | Export Activity Diagrams 1 and 2 as PNG files | 1 | Ehsan Shbetat | Pending |
+| S4-17 | PB-02 | Export Activity Diagrams 1 and 2 as PNG files | 1 | Ehsan Shbetat | Done |
 | S4-18 | PB-09 | Prepare README.md with project build and run instructions | 2 | Bashar Haj | Done |
 
 

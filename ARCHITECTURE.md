@@ -92,9 +92,27 @@ The layered architecture: `client.boundary`, `client.control`, `common.entity`, 
 
 ## 3. Design Pattern
 
-*(Section owner: Silesty Khateb – Student 4.)*
+### 3.1 Selected Design Pattern – Strategy
 
----
+The Strategy Design Pattern is used in CrisisSync to support automatic resource allocation (UC-17).
+
+The pattern allows the system to select different resource allocation algorithms without changing the main allocation process.
+
+### 3.2 Pattern Structure
+
+- **AllocationStrategy:** An abstract strategy that defines `select(task, candidates)` for selecting resources.
+- **FirstAvailableStrategy:** Selects suitable available resources using the first-available approach.
+- **NearestAvailableStrategy:** Selects suitable available resources based on their proximity.
+- **AllocationService:** Holds an `AllocationStrategy` reference and uses it to allocate resources. The strategy can be changed using `setStrategy()`.
+- **ReservationService:** Requests automatic allocation through `AllocationService`.
+
+### 3.3 Benefits
+
+The Strategy pattern separates the allocation algorithm from the allocation process.
+
+It improves flexibility and maintainability because new allocation strategies can be added without changing `AllocationService`.
+
+The pattern is included in the ECB Class Diagram as part of the full-system design. Its implementation is planned for Assignment 3.
 
 ## 4. Race Condition Prevention Mechanism
 
