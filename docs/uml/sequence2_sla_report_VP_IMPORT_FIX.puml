@@ -1,0 +1,123 @@
+@startuml
+title Sequence 2 - SLA Compliance Reports (UC-07, UC-05)
+
+hide footbox
+
+actor "System Administrator" as Admin
+actor "Month-End Timer" as Timer
+boundary "reportsScreen : ReportsScreen" as RS
+control "reportsController : ReportsController" as RC
+control "client : CrisisSyncClient" as CL
+control "server : CrisisSyncServer" as SV
+control "scheduler : MonthEndScheduler" as MS
+control "slaService : SLAReportService" as SS
+control "incidentDAO : IncidentDAO" as IDAO
+control "reportDAO : ReportDAO" as RDAO
+entity "report : SLAReport" as R
+entity "line : SLAReportLine" as L
+
+== FR-16: On-demand report generation ==
+
+Admin -> RS : onGenerate(month)
+RS -> RC : requestReport(month)
+RC -> CL : send(message)
+CL -> SV : handleMessageFromClient(msg, client)
+note right of SV : OCSF message arrives over TCP
+SV -> SS : generateMonthlyReport(month, OnDemand)
+
+alt User is not System Administrator (FR-22)
+  SS --> SV : rejected
+else Month is current or future (FR-20)
+  SS --> SV : rejected
+else Month is a completed past month
+  SS -> IDAO : findHistory()
+  IDAO --> SS : incidents
+  SS -> R : create SLAReport(month, now, OnDemand)
+  note right of R : reportMonth, generatedAt and trigger (FR-21)
+
+  loop For each of the 5 IncidentType values
+    SS -> L : create SLAReportLine(type)
+    note right of L : FR-17: average incident-to-last-task time
+    note right of L : FR-18: only non-cancelled incidents whose last task ended in month
+    note right of L : FR-19: no eligible incidents means N/A
+  end
+
+  alt All 5 report lines computed
+    SS -> RDAO : saveSLAReport(report)
+    RDAO --> SS : saved
+    SS --> SV : report
+  else Computation or database operation failed (FR-23)
+    SS -> SS : discard partial results
+    note right of SS : No partial report is stored
+    SS --> SV : generation failed
+  end
+end
+
+SV -> SV : reply(client, message)
+SV --> CL : message
+CL --> RC : result
+RC --> RS : result
+
+alt Report returned
+  RS -> RS : showReport(report)
+else Request rejected (FR-20, FR-22)
+  RS -> RS : showCompletedMonthsOnlyError()
+else Generation failed (FR-24)
+  RS -> RS : showRetryMessage()
+  note right of RS : Generate action remains available
+end
+
+== FR-15: Automatic month-end generation ==
+
+Timer -> MS : monthEnded(month)
+MS -> SS : generateMonthlyReport(month, Automatic)
+note right of MS : month is the month that just ended
+
+loop Until stored, at most 3 attempts (NFR-07)
+  SS -> IDAO : findHistory()
+  IDAO --> SS : incidents
+  SS -> R : create SLAReport(month, now, Automatic)
+
+  loop For each of the 5 IncidentType values
+    SS -> L : create SLAReportLine(type)
+    L --> SS : line computed
+  end
+
+  SS -> RDAO : saveSLAReport(report)
+  alt Save succeeded
+    RDAO --> SS : saved
+  else Save failed (FR-23)
+    RDAO --> SS : error
+    SS -> SS : discard partial results
+    note right of SS : No partial report is stored
+    opt More attempts remain (NFR-07)
+      SS -> SS : wait 10 minutes before retry
+    end
+  end
+end
+
+SS --> MS : report or generation failed
+opt All 3 attempts failed
+  MS -> MS : flag administrator notification for next login
+end
+
+== FR-21, UC-05: View stored monthly reports ==
+
+loop For each month selected by the Administrator
+  Admin -> RS : onView(month)
+  RS -> RC : viewReport(month)
+  RC -> CL : send(message)
+  CL -> SV : handleMessageFromClient(msg, client)
+  SV -> SS : getReport(month)
+  SS -> RDAO : findSLAReportByMonth(month)
+  RDAO --> SS : report
+  SS --> SV : report
+  SV -> SV : reply(client, message)
+  SV --> CL : message
+  CL --> RC : report
+  RC --> RS : report
+  RS -> RS : showReport(report)
+  note right of RS : show five lines, reportMonth, generatedAt and trigger
+end
+
+@enduml

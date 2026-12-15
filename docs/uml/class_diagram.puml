@@ -5,7 +5,7 @@ skinparam classAttributeIconSize 0
 
 package "common.entity" {
 
-  enum EquipmentType <<entity>> {
+  enum EquipmentType {
     Ambulance
     FireTruck
     Bulldozer
@@ -13,7 +13,7 @@ package "common.entity" {
     Generator
   }
 
-  enum EquipmentStatus <<entity>> {
+  enum EquipmentStatus {
     Available
     Reserved
     OutOfService
@@ -28,7 +28,7 @@ package "common.entity" {
     - lastStatusUpdate: LocalDateTime
     - version: int
   }
-  enum UserRole <<entity>> {
+  enum UserRole {
     SystemAdministrator
     LogisticsAndResourcesOfficer
     Dispatcher
@@ -47,7 +47,7 @@ package "common.entity" {
     + isAccountLocked(at: LocalDateTime): boolean
   }
 
-enum IncidentType <<entity>> {
+enum IncidentType {
   BuildingCollapse
   Fire
   RoadAccident
@@ -55,7 +55,7 @@ enum IncidentType <<entity>> {
   NaturalDisaster
 }
 
-enum IncidentStatus <<entity>> {
+enum IncidentStatus {
   Open
   Closed
   Cancelled
@@ -71,7 +71,7 @@ class Incident <<entity>> {
   - status: IncidentStatus
 }
 
-enum TaskState <<entity>> {
+enum TaskState {
   Blocked
   Ready
   Active
@@ -88,7 +88,7 @@ class Task <<entity>> {
   - completedAt: LocalDateTime
 }
 
-enum CrewRole <<entity>> {
+enum CrewRole {
   Paramedic
   HeavyMechanicalEquipmentOperator
   Firefighter
@@ -109,7 +109,7 @@ class PackageSlot <<entity>> {
   - quantity: int
 }
 
-enum CrewStatus <<entity>> {
+enum CrewStatus {
   Available
   Reserved
   Unavailable
@@ -150,7 +150,7 @@ class AuditEntry <<entity>> {
   - details: String
 }
 
-enum ReportTrigger <<entity>> {
+enum ReportTrigger {
   Automatic
   OnDemand
 }
@@ -224,7 +224,7 @@ class EquipmentFailureReport <<entity>> {
 
 package "common.protocol" {
 
-  enum MessageType <<entity>> {
+  enum MessageType {
     CLIENT_HELLO
     GET_ALL_EQUIPMENT
     FILTER_EQUIPMENT
