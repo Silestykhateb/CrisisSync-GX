@@ -1,4 +1,5 @@
 @startuml
+set separator none
 title CrisisSync - ECB Class Diagram
 
 skinparam classAttributeIconSize 0
@@ -255,7 +256,15 @@ package "common.protocol" {
 }
 
 package "ocsf.client" {
-  abstract class AbstractClient <<control>>
+  abstract class AbstractClient <<control>> {
+    + AbstractClient(host: String, port: int)
+    + openConnection(): void
+    + sendToServer(msg: Object): void
+    + closeConnection(): void
+    # connectionClosed(): void
+    # connectionException(exception: Exception): void
+    {abstract} # handleMessageFromServer(msg: Object): void
+  }
 }
 
 package "client.control" {
@@ -288,15 +297,12 @@ class EquipmentController <<control>> {
   + disconnect()
   + onMessage(message: Message)
   + onConnectionLost(reason: String)
-
 + getEquipment(): ObservableList<Equipment>
 + setSuccessHandler(handler: Consumer<String>)
 + setConflictHandler(handler: Consumer<String>)
 + setErrorHandler(handler: Consumer<String>)
 + setConnectionLostHandler(handler: Consumer<String>)
 + setFullTableHandler(handler: Runnable)
-
-
 }
 class LoginController <<control>> {
   + login(username: String, password: String): User
@@ -382,6 +388,7 @@ class ConnectionScreen <<boundary>> {
   + getView(): Parent
   - buildLayout(): VBox
   - onConnect()
+  {static} - clean(text: String): String
   - showMessage(text: String, color: String)
 }
 
@@ -475,7 +482,19 @@ EquipmentScreen "1" -- "1" EquipmentController : sends requests through
 
 
 package "ocsf.server" {
-  abstract class AbstractServer <<control>>
+  abstract class AbstractServer <<control>> {
+    + AbstractServer(port: int)
+    + listen(): void
+    + stopListening(): void
+    + close(): void
+    + sendToAllClients(msg: Object): void
+    # serverStarted(): void
+    # serverStopped(): void
+    # clientConnected(client: ConnectionToClient): void
+    # clientDisconnected(client: ConnectionToClient): void
+    # clientException(client: ConnectionToClient, exception: Throwable): void
+    {abstract} # handleMessageFromClient(msg: Object, client: ConnectionToClient): void
+  }
 }
 
 package "server.control" {
@@ -581,54 +600,6 @@ class EquipmentFailureService <<control>> {
   + assignReplacement(taskId: int, failedEquipmentId: int, replacementEquipmentId: int): boolean
 }
 }
-
-CrisisSyncServer --|> AbstractServer
-CrisisSyncServer "1" -- "1" ServerEventListener : notifies
-CrisisSyncServer "1" -- "1" EquipmentService : delegates to
-CrisisSyncServer "1" -- "1" ReservationService : delegates reservation requests to
-CrisisSyncServer "1" -- "1" TaskLifecycleService : delegates task lifecycle requests to
-CrisisSyncServer "1" -- "1" TaskDefinitionService : delegates task definition requests to
-CrisisSyncServer "1" -- "1" IncidentService : delegates incident requests to
-CrisisSyncServer "1" -- "1" SLAReportService : delegates SLA report requests to
-CrisisSyncServer "1" -- "1" UtilizationReportService : delegates utilization report requests to
-CrisisSyncServer "1" -- "1" UserManagementService : delegates user management requests to
-CrisisSyncServer "1" -- "1" CrewService : delegates crew requests to
-CrisisSyncServer "1" -- "1" EquipmentFailureService : delegates failure requests to
-CrisisSyncServer "1" -- "1" InitialDataLoader : delegates data import requests to
-EquipmentService "1" -- "1" ServerEventListener : logs to
-ReservationService "1" -- "1" AllocationService : requests automatic allocation from
-TaskLifecycleService "1" -- "1" ReservationService : releases task resources through
-MonthEndScheduler "1" -- "1" SLAReportService : triggers monthly report generation
-SLAReportService "1" -- "1" ReportDAO : reads and stores reports through
-AuditService "1" -- "1" AuditDAO : stores and retrieves audit entries through
-TaskLifecycleService "1" -- "1" TaskDAO : updates task state through
-ReservationService "1" -- "1" TaskDAO : checks and updates tasks through
-ReservationService "1" -- "1" AuditService : records reservations through
-TaskLifecycleService "1" -- "1" AuditService : records task changes through
-SLAReportService "1" -- "1" IncidentDAO : reads incident data through
-IncidentService "1" -- "1" IncidentDAO : manages incidents through
-BillingService "1" -- "0..*" BillingSettlement : processes settlements
-BillingService "1" -- "0..*" CostSummary : processes cost summaries
-UtilizationReportService "1" -- "1" ReportDAO : stores utilization reports through
-MonthEndScheduler "1" -- "1" UtilizationReportService : triggers monthly utilization reports
-IncidentService "1" -- "1" BillingService : requests settlement through
-BillingService "1" -- "1" ClearingAdapter : sends settlement requests through
-BillingService "1" -- "1" AuditService : records settlement outcomes through
-InitialDataLoader "1" -- "1" DBConnection : imports initial data using
-UserManagementService "1" -- "0..*" User : manages accounts of
-UserManagementService "1" -- "1" AuditService : records account changes through
-
-TaskDefinitionService "1" -- "1" TaskDAO : saves tasks through
-TaskDefinitionService "1" -- "1" IncidentDAO : checks incidents through
-TaskDefinitionService "1" -- "1" AuditService : records task changes through
-
-CrewService "1" -- "0..*" CrewMember : updates availability of
-CrewService "1" -- "1" AuditService : records readiness changes through
-
-EquipmentFailureService "1" -- "0..*" EquipmentFailureReport : creates
-EquipmentFailureService "1" -- "1" EquipmentService : updates faulty equipment through
-EquipmentFailureService "1" -- "1" ReservationService : requests replacement reservations through
-EquipmentFailureService "1" -- "1" AuditService : records failure actions through
 
 package "server.dao" {
 abstract class TaskDAO <<control>> {
@@ -793,5 +764,53 @@ note right of AllocationStrategy
   New allocation criteria can be added
   by extending AllocationStrategy.
 end note
+
+CrisisSyncServer --|> AbstractServer
+CrisisSyncServer "1" -- "1" ServerEventListener : notifies
+CrisisSyncServer "1" -- "1" EquipmentService : delegates to
+CrisisSyncServer "1" -- "1" ReservationService : delegates reservation requests to
+CrisisSyncServer "1" -- "1" TaskLifecycleService : delegates task lifecycle requests to
+CrisisSyncServer "1" -- "1" TaskDefinitionService : delegates task definition requests to
+CrisisSyncServer "1" -- "1" IncidentService : delegates incident requests to
+CrisisSyncServer "1" -- "1" SLAReportService : delegates SLA report requests to
+CrisisSyncServer "1" -- "1" UtilizationReportService : delegates utilization report requests to
+CrisisSyncServer "1" -- "1" UserManagementService : delegates user management requests to
+CrisisSyncServer "1" -- "1" CrewService : delegates crew requests to
+CrisisSyncServer "1" -- "1" EquipmentFailureService : delegates failure requests to
+CrisisSyncServer "1" -- "1" InitialDataLoader : delegates data import requests to
+EquipmentService "1" -- "1" ServerEventListener : logs to
+ReservationService "1" -- "1" AllocationService : requests automatic allocation from
+TaskLifecycleService "1" -- "1" ReservationService : releases task resources through
+MonthEndScheduler "1" -- "1" SLAReportService : triggers monthly report generation
+SLAReportService "1" -- "1" ReportDAO : reads and stores reports through
+AuditService "1" -- "1" AuditDAO : stores and retrieves audit entries through
+TaskLifecycleService "1" -- "1" TaskDAO : updates task state through
+ReservationService "1" -- "1" TaskDAO : checks and updates tasks through
+ReservationService "1" -- "1" AuditService : records reservations through
+TaskLifecycleService "1" -- "1" AuditService : records task changes through
+SLAReportService "1" -- "1" IncidentDAO : reads incident data through
+IncidentService "1" -- "1" IncidentDAO : manages incidents through
+BillingService "1" -- "0..*" BillingSettlement : processes settlements
+BillingService "1" -- "0..*" CostSummary : processes cost summaries
+UtilizationReportService "1" -- "1" ReportDAO : stores utilization reports through
+MonthEndScheduler "1" -- "1" UtilizationReportService : triggers monthly utilization reports
+IncidentService "1" -- "1" BillingService : requests settlement through
+BillingService "1" -- "1" ClearingAdapter : sends settlement requests through
+BillingService "1" -- "1" AuditService : records settlement outcomes through
+InitialDataLoader "1" -- "1" DBConnection : imports initial data using
+UserManagementService "1" -- "0..*" User : manages accounts of
+UserManagementService "1" -- "1" AuditService : records account changes through
+
+TaskDefinitionService "1" -- "1" TaskDAO : saves tasks through
+TaskDefinitionService "1" -- "1" IncidentDAO : checks incidents through
+TaskDefinitionService "1" -- "1" AuditService : records task changes through
+
+CrewService "1" -- "0..*" CrewMember : updates availability of
+CrewService "1" -- "1" AuditService : records readiness changes through
+
+EquipmentFailureService "1" -- "0..*" EquipmentFailureReport : creates
+EquipmentFailureService "1" -- "1" EquipmentService : updates faulty equipment through
+EquipmentFailureService "1" -- "1" ReservationService : requests replacement reservations through
+EquipmentFailureService "1" -- "1" AuditService : records failure actions through
 
 @enduml
