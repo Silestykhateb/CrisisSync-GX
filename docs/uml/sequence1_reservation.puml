@@ -1,4 +1,5 @@
 @startuml
+scale max 3800*3800
 title CrisisSync - Sequence Diagram 1\nResource Reservation and Task Lifecycle
 
 hide footbox
@@ -15,6 +16,8 @@ boundary "screenB : ReservationScreen" as RSB
 control "controllerA : ReservationController" as RCA
 control "controllerB : ReservationController" as RCB
 
+control "clientA : CrisisSyncClient" as CLA
+control "clientB : CrisisSyncClient" as CLB
 control "server : CrisisSyncServer" as Server
 control "reservation : ReservationService" as RS
 control "reservationWorkerB : ReservationService" as RSBService
@@ -49,7 +52,9 @@ alt A - Successful Resource Reservation
     Exactly one Field Commander.
     end note
 
-    RCA ->> Server : Reservation request
+    RCA -> CLA : send(message)
+    activate CLA
+    CLA -> Server : handleMessageFromClient(msg, client)
     activate Server
     Server -> RS : reservePackage(task, resourcePackage)
     activate RS
@@ -118,7 +123,9 @@ alt A - Successful Resource Reservation
         a full snapshot on reconnection.
         end note
 
-        Server -->> RCA : Reservation successful
+        Server -> Server : reply(client, message)
+        Server --> CLA : message
+        CLA --> RCA : true
         RCA --> RSA : true
 
         RSA -> RSA : showReservationResult(message)
@@ -129,7 +136,9 @@ alt A - Successful Resource Reservation
             Do not broadcast an unconfirmed outcome.
             end note
             RS --> Server : false
-            Server -->> RCA : Reservation failed
+            Server -> Server : reply(client, message)
+            Server --> CLA : message
+            CLA --> RCA : false
             RCA --> RSA : false
             RSA -> RSA : showReservationResult(message)
             RSA --> DA : Refresh and retry
@@ -153,7 +162,9 @@ alt A - Successful Resource Reservation
 
             RS --> Server : false
 
-            Server -->> RCA : Reservation failed
+            Server -> Server : reply(client, message)
+            Server --> CLA : message
+            CLA --> RCA : false
             RCA --> RSA : false
 
             RSA -> RSA : showReservationResult(message)
@@ -170,9 +181,15 @@ alt A - Successful Resource Reservation
 
     deactivate RS
     deactivate Server
+    deactivate CLA
     deactivate RCA
 
 else B - Race Condition (UC-15 / UC-16)
+    note over RS, RSBService
+    The same ReservationService object,
+    called on two server threads
+    (one per client).
+    end note
 
     note over DA, DB
     Both dispatchers select the same
@@ -183,12 +200,16 @@ else B - Race Condition (UC-15 / UC-16)
         DA -> RSA : Confirm reservation
         RSA -> RCA : reservePackage(taskA, packageA)
         activate RCA
-        RCA ->> Server : Reservation request A
+        RCA -> CLA : send(message)
+        activate CLA
+        CLA -> Server : handleMessageFromClient(msg, client)
     else Reservation request B
         DB -> RSB : Confirm reservation
         RSB -> RCB : reservePackage(taskB, packageB)
         activate RCB
-        RCB ->> Server : Reservation request B
+        RCB -> CLB : send(message)
+        activate CLB
+        CLB -> Server : handleMessageFromClient(msg, client)
     end
 
     activate Server
@@ -223,7 +244,10 @@ else B - Race Condition (UC-15 / UC-16)
         RS --> Server : true (Transaction A)
         deactivate RS
         Server -> Server : sendToAllClients(message)
-        Server -->> RCA : Reservation successful
+        Server -> Server : reply(client, message)
+        Server --> CLA : message
+        CLA --> RCA : true
+        deactivate CLA
         RCA --> RSA : true
         deactivate RCA
         RSA -> RSA : showReservationResult(message)
@@ -249,7 +273,10 @@ else B - Race Condition (UC-15 / UC-16)
         end note
         RSBService --> Server : false (Transaction B)
         deactivate RSBService
-        Server -->> RCB : Conflict or lock timeout response
+        Server -> Server : reply(client, message)
+        Server --> CLB : message
+        CLB --> RCB : false
+        deactivate CLB
         RCB --> RSB : false
         deactivate RCB
         RSB -> RSB : showReservationResult(message)
@@ -282,7 +309,9 @@ else C - Task Cancellation (UC-21 / UC-22)
         IS -> TC : cancelTask(task)
         activate TC
 
-        TC ->> Server : Cancellation request
+        TC -> CLA : send(message)
+        activate CLA
+        CLA -> Server : handleMessageFromClient(msg, client)
         activate Server
 
         Server -> TLS : cancelTask(task)
@@ -371,7 +400,10 @@ else C - Task Cancellation (UC-21 / UC-22)
                 and crew members.
                 end note
 
-                Server -->> TC : Cancellation successful
+                Server -> Server : reply(client, message)
+                Server --> CLA : message
+                note right of CLA : Cancellation successful
+                CLA --> TC : true
                 TC --> IS : true
                 IS --> DA : Show cancelled tasks
 
@@ -383,7 +415,10 @@ else C - Task Cancellation (UC-21 / UC-22)
                 end note
 
                 TLS --> Server : false
-                Server -->> TC : Cancellation failed - retry
+                Server -> Server : reply(client, message)
+                Server --> CLA : message
+                note right of CLA : Cancellation failed - retry
+                CLA --> TC : false
                 TC --> IS : false
                 IS --> DA : Show failure message
 
@@ -397,7 +432,10 @@ else C - Task Cancellation (UC-21 / UC-22)
             end note
 
             TLS --> Server : false
-            Server -->> TC : Task already in final state
+            Server -> Server : reply(client, message)
+            Server --> CLA : message
+            note right of CLA : Task already in final state
+            CLA --> TC : false
             TC --> IS : false
             IS -> IS : onRefresh()
             IS --> DA : Show current task state
@@ -406,6 +444,7 @@ else C - Task Cancellation (UC-21 / UC-22)
 
         deactivate TLS
         deactivate Server
+        deactivate CLA
         deactivate TC
 
     else Dispatcher declines
@@ -432,7 +471,9 @@ else D - Task Completion and Resource Release
     CS -> TC : completeTask(task, reporter)
     activate TC
 
-    TC ->> Server : Completion request
+    TC -> CLA : send(message)
+    activate CLA
+    CLA -> Server : handleMessageFromClient(msg, client)
     activate Server
 
     Server -> TLS : completeTask(task, reporter)
@@ -488,7 +529,10 @@ else D - Task Completion and Resource Release
             Notify Dispatchers of new Ready tasks.
             Reconnecting stations receive a fresh snapshot.
             end note
-            Server -->> TC : Completion successful
+            Server -> Server : reply(client, message)
+            Server --> CLA : message
+            note right of CLA : Completion successful
+            CLA --> TC : true
             TC --> CS : true
             CS --> FC : Task Completed
 
@@ -501,7 +545,10 @@ else D - Task Completion and Resource Release
             end note
 
             TLS --> Server : false
-            Server -->> TC : Completion failed - retry
+            Server -> Server : reply(client, message)
+            Server --> CLA : message
+            note right of CLA : Completion failed - retry
+            CLA --> TC : false
             TC --> CS : false
 
         end
@@ -515,7 +562,10 @@ else D - Task Completion and Resource Release
         end note
 
         TLS --> Server : true
-        Server -->> TC : Already completed
+        Server -> Server : reply(client, message)
+        Server --> CLA : message
+        note right of CLA : Already completed
+        CLA --> TC : true
         TC --> CS : true
 
     else Unauthorized reporter or invalid task state
@@ -526,7 +576,10 @@ else D - Task Completion and Resource Release
         end note
         TLS -> Audit : recordAction(entry)
         TLS --> Server : false
-        Server -->> TC : Completion rejected
+        Server -> Server : reply(client, message)
+        Server --> CLA : message
+        note right of CLA : Completion rejected
+        CLA --> TC : false
         TC --> CS : false
         CS --> FC : Error message
 
@@ -534,8 +587,10 @@ else D - Task Completion and Resource Release
 
     deactivate TLS
     deactivate Server
+    deactivate CLA
     deactivate TC
 
 end
 
 @enduml
+
