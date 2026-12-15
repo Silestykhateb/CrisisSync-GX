@@ -1,3 +1,101 @@
+# CrisisSync – Architecture Document
+
+**Course:** 61756 – Engineering Methods for Software Systems Development · ORT Braude College · 2026–2027
+
+**Assignment:** Assignment 2 – Design Model, Distributed Prototype and SCRUM
+
+**Group:** G15
+
+**Repository:** https://github.com/Silestykhateb/CrisisSync-GX
+
+---
+
+## 1. Group Details and Responsibilities
+
+### 1.1 Team members
+
+| Student | Full Name | Student ID | College Email | SCRUM Role |
+|---|---|---|---|---|
+| Student 1 | Ayman Serhan | 212814354 | ayman.serhan@e.braude.ac.il | Developer |
+| Student 2 | Bashar Haj | 214547374 | Bashar.Haj@e.braude.ac.il | Product Owner |
+| Student 3 | Ehsan Shbetat | 325503514 | Ehsan.Shbetat@e.braude.ac.il | Developer |
+| Student 4 | Silesty Khateb | 314986688 | Silesty.khateb@e.braude.ac.il | Scrum Master |
+
+### 1.2 Areas of responsibility
+
+Each member owns a part of the code **and** the diagram that describes that code, so that the model matches the implementation. All members participate in reviewing all components.
+
+| Student | Area | Code (Part B) | UML (Part A) | Documentation (Part C) |
+|---|---|---|---|---|
+| Ayman Serhan | Server, database and concurrency | `sql/crisissync_proto.sql`, `sql/reset_demo.sql`, `server.dao.DBConnection`, `server.dao.EquipmentDAOImpl`, optimistic locking (D1) and its verification checks | Sequence Diagram 1 – resource package reservation | Section 4 – Race Condition Prevention Mechanism |
+| Bashar Haj | OCSF communication and broadcast | Contract classes (`common.entity`, `common.protocol`, abstract `EquipmentDAO`), `CrisisSyncClient`, `CrisisSyncServer`, `EquipmentService`, Server Monitor (`server.boundary`), both JAR files | Package Diagram, Sequence Diagram 2 – SLA reports | `README.md`, `.gitignore`, repository structure |
+| Ehsan Shbetat | Client user interface (JavaFX) | `client.boundary.ClientApp`, `ConnectionScreen`, `EquipmentScreen`, `client.control.EquipmentController` | Activity Diagram 1 – reservation and completion, Activity Diagram 2 – SLA report | Sections 1–2 of this document |
+| Silesty Khateb | Architecture, model, integration and testing | Integration, four-computer test plan, final submission package | ECB Class Diagram with the Strategy pattern, owner of `G15_Assignment2.vpp` | `SPRINT_BACKLOG.md`, Section 3 – Design Pattern, team decisions |
+
+### 1.3 Project structure
+
+The prototype is one Maven multi-module project:
+
+| Module | Content |
+|---|---|
+| `ocsf` | OCSF base classes of the course (`AbstractClient`, `AbstractServer`) |
+| `common` | Shared entities (`common.entity`) and the message protocol (`common.protocol`) |
+| `server` | OCSF server, services, DAO / JDBC (the only module that accesses MySQL), Server Monitor |
+| `client` | JavaFX screens (`client.boundary`) and client controllers (`client.control`) |
+
+Other folders: `sql/` (database scripts), `docs/uml/` (PlantUML sources, PNG images and `G15_Assignment2.vpp`), `Assignment1/` (Assignment 1 deliverables, unchanged).
+
+---
+
+## 2. UML Design Model
+
+The complete model is stored in one Visual Paradigm 18.1 file: [G15_Assignment2.vpp](docs/uml/G15_Assignment2.vpp).
+Each diagram was drafted in PlantUML (`docs/uml/*.puml`) and imported into the model. The images below are the exported diagrams.
+
+### 2.1 Activity Diagram 1 – Reserve Resource Package and Report Task Completion
+
+Swimlanes separate the actors (Dispatcher, Field Commander) from the controllers (`ReservationController`, `ReservationService`, `TaskLifecycleService`). The diagram covers the Ready check, the conditional updates of the optimistic lock, the all-or-nothing rollback with a message that names the unavailable resources, audit entries written **before** the commit, and the push to all stations **after** the commit. It follows UC-15, UC-16 and UC-27 and FR-01 – FR-14.
+
+![Activity Diagram 1 – Reserve Resource Package and Report Task Completion](docs/uml/activity1_reservation.png)
+
+### 2.2 Activity Diagram 2 – Generate and View SLA Compliance Report
+
+Swimlanes separate the actors (System Administrator, Month-End Scheduler) from the controllers (`ReportsController`, `SLAReportService`). The automatic and on-demand branches merge before the computation; role and month checks belong to the on-demand branch, and up to three retries belong to the automatic branch. It follows UC-07 and UC-05 and FR-15 – FR-24 and NFR-07.
+
+![Activity Diagram 2 – Generate and View SLA Compliance Report](docs/uml/activity2_sla_report.png)
+
+### 2.3 Class Diagram (ECB)
+
+The static structure of the whole CrisisSync system in the Entity–Control–Boundary pattern, including the OCSF base classes, the JavaFX and DAO/JDBC layers, and the Strategy design pattern for automatic allocation (Section 3).
+
+![ECB Class Diagram](docs/uml/class_diagram.png)
+
+### 2.4 Sequence Diagram 1 – Reserve Resource Package (including the race condition)
+
+Successful reservation with broadcast, the race condition between two clients (one wins, the other receives a conflict and the transaction is rolled back), task cancellation, and task completion with resource release.
+
+![Sequence Diagram 1 – Reserve Resource Package](docs/uml/sequence1_reservation.png)
+
+### 2.5 Sequence Diagram 2 – Produce and View SLA Reports
+
+Producing and viewing reports for different months, including on-demand production for a selected past month.
+
+![Sequence Diagram 2 – SLA Reports](docs/uml/sequence2_sla_report.png)
+
+### 2.6 Package Diagram
+
+The layered architecture: `client.boundary`, `client.control`, `common.entity`, `common.protocol`, `server.control`, `server.dao`, `server.boundary` and the infrastructure packages `ocsf`, `javafx`, `jdbc`, with `<<import>>` / `<<access>>` dependencies in one direction only and no cycles.
+
+![Package Diagram](docs/uml/package_diagram.png)
+
+---
+
+## 3. Design Pattern
+
+*(Section owner: Silesty Khateb – Student 4.)*
+
+---
+
 ## 4. Race Condition Prevention Mechanism
 
 ### 4.1 Selected Approach – Optimistic Locking (D1 – Option A)
