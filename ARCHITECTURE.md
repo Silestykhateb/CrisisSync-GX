@@ -28,9 +28,9 @@ Each member owns a part of the code **and** the diagram that describes that code
 | Student | Area | Code (Part B) | UML (Part A) | Documentation (Part C) |
 |---|---|---|---|---|
 | Ayman Serhan | Server, database and concurrency | `sql/crisissync_proto.sql`, `sql/reset_demo.sql`, `server.dao.DBConnection`, `server.dao.EquipmentDAOImpl`, optimistic locking (D1) and its verification checks | Sequence Diagram 1 – resource package reservation | Section 4 – Race Condition Prevention Mechanism |
-| Bashar Haj | OCSF communication and broadcast | Contract classes (`common.entity`, `common.protocol`, abstract `EquipmentDAO`), `CrisisSyncClient`, `CrisisSyncServer`, `EquipmentService`, Server Monitor (`server.boundary`), both JAR files | Package Diagram, Sequence Diagram 2 – SLA reports | `README.md`, `.gitignore`, repository structure |
+| Bashar Haj | OCSF communication and broadcast | Contract classes (`common.entity`, `common.protocol`, abstract `EquipmentDAO`), `CrisisSyncClient`, `CrisisSyncServer`, `EquipmentService`, Server Monitor (`server.boundary`), both JAR files | Package Diagram, Sequence Diagram 2 – SLA reports; from 15.12: maintenance of the ECB Class Diagram and integration of all diagrams in `G15_Assignment2.vpp` | `README.md`, `.gitignore`, repository structure |
 | Ehsan Shbetat | Client user interface (JavaFX) | `client.boundary.ClientApp`, `ConnectionScreen`, `EquipmentScreen`, `client.control.EquipmentController` | Activity Diagram 1 – reservation and completion, Activity Diagram 2 – SLA report | Sections 1–2 of this document |
-| Silesty Khateb | Architecture, model, integration and testing | Integration, four-computer test plan, final submission package | ECB Class Diagram with the Strategy pattern, owner of `G15_Assignment2.vpp` | `SPRINT_BACKLOG.md`, Section 3 – Design Pattern, team decisions |
+| Silesty Khateb | Architecture, model, integration and testing | Integration, four-computer test plan, final submission package | ECB Class Diagram with the Strategy pattern (author); first integration of `G15_Assignment2.vpp`, handed over to Bashar on 15.12 | `SPRINT_BACKLOG.md`, Section 3 – Design Pattern, team decisions |
 
 ### 1.3 Project structure
 
