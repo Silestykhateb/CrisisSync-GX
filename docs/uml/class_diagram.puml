@@ -4,10 +4,12 @@ title CrisisSync - ECB Class Diagram
 
 skinparam classAttributeIconSize 0
 skinparam class {
-  BackgroundColor<<boundary>> #CFE2F3
-  BackgroundColor<<control>> #FCE5CD
-  BackgroundColor<<entity>> #D9EAD3
+  BackgroundColor #FFC0FF
+  BackgroundColor<<boundary>> #C0C0FF
+  BackgroundColor<<control>> #FFC080
+  BackgroundColor<<entity>> #C0FFC0
 }
+skinparam noteBackgroundColor #FFFF99
 
 package "common.entity" {
 
