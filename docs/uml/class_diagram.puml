@@ -3,6 +3,11 @@ set separator none
 title CrisisSync - ECB Class Diagram
 
 skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor<<boundary>> #CFE2F3
+  BackgroundColor<<control>> #FCE5CD
+  BackgroundColor<<entity>> #D9EAD3
+}
 
 package "common.entity" {
 
@@ -37,7 +42,7 @@ package "common.entity" {
     FieldCrewMember
   }
 
-  abstract class User <<entity>> {
+  class User <<entity>> {
     - userId: int
     - username: String
     - passwordHash: String
@@ -297,12 +302,6 @@ class EquipmentController <<control>> {
   + disconnect()
   + onMessage(message: Message)
   + onConnectionLost(reason: String)
-+ getEquipment(): ObservableList<Equipment>
-+ setSuccessHandler(handler: Consumer<String>)
-+ setConflictHandler(handler: Consumer<String>)
-+ setErrorHandler(handler: Consumer<String>)
-+ setConnectionLostHandler(handler: Consumer<String>)
-+ setFullTableHandler(handler: Runnable)
 }
 class LoginController <<control>> {
   + login(username: String, password: String): User
@@ -385,7 +384,6 @@ class ClientApp <<boundary>> {
 
 class ConnectionScreen <<boundary>> {
   + ConnectionScreen(controller: EquipmentController, onConnected: Consumer<String>)
-  + getView(): Parent
   - buildLayout(): VBox
   - onConnect()
   {static} - clean(text: String): String
