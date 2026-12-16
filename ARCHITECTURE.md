@@ -201,6 +201,7 @@ SET SESSION innodb_lock_wait_timeout = 5;
 
 The full-system transaction handler must explicitly roll back the transaction when a lock timeout occurs.
 
+
 ### 4.6 Verification and Test Results
 
 The following tests were executed successfully:
@@ -212,9 +213,10 @@ The following tests were executed successfully:
 | EquipmentOptimisticLockCheck | PASS |
 | EquipmentRaceCheck | 5/5 PASS |
 | ServerRaceDemo | 4/4 PASS |
+| Four-computer integration test (15.12.2026, 19:40) | PASS – Real MySQL server, three connected clients, live synchronization, and concurrent updates to equipment 101: one success, one conflict, version 2 in MySQL. |
 
 EquipmentRaceCheck verified concurrent reservations, duplicate reservation rejection, equipment release, stale-version rejection and OutOfService updates using MySQL.
 
 ServerRaceDemo verified OCSF communication with three concurrent test clients using FakeEquipmentDAO. Exactly one request succeeded, two requests received conflicts, and all three clients received a consistent state for equipment 101.
 
-The full-system package transaction, lock timeout handling and integrated OCSF testing with the real MySQL DAO require separate verification.
+The full-system package transaction and lock timeout handling (Section 4.4) require separate verification when the full system is implemented. Four-computer integration test results from 15.12.2026 at 19:40 confirmed successful OCSF integration with the real MySQL DAO, including live synchronization across three clients, one successful update, one conflict, and version 2 for equipment 101 in MySQL.
