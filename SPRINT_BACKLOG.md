@@ -133,7 +133,7 @@ Backlog priorities and ownership were reviewed and approved by the Product Owner
 | S4-07 | PB-02 | Integrate all UML diagrams into G15_Assignment2.vpp | 8 | Silesty Khateb & Bashar Haj| Done |
 | S4-08 | PB-09 | Complete ARCHITECTURE.md and SPRINT_BACKLOG.md | 5 | Silesty Khateb | Done |
 | S4-09 | PB-09 | Review and approve the Product Backlog | 2 | Bashar Haj | Done |
-| S4-10 | PB-08 | Prepare the final ZIP and verify Assignment 2 submission | 4 | Silesty Khateb | Pending |
+| S4-10 | PB-08 | Prepare and verify the final Assignment 2 submission ZIP | 4 | Silesty Khateb | Done |
 | S4-11 | PB-02 | Complete the Package Diagram (carried over from Sprint 1) | 4 | Bashar Haj | Done |
 | S4-12 | PB-01 | Complete the full ECB Class Diagram with the Strategy Design Pattern (carried over from Sprints 1 and 2) | 13 | Silesty Khateb | Done |
 | S4-13 | PB-02 | Complete Sequence Diagram 2 for SLA report generation (carried over from Sprint 2) | 6 | Bashar Haj | Done |
@@ -144,6 +144,6 @@ Backlog priorities and ownership were reviewed and approved by the Product Owner
 | S4-18 | PB-09 | Prepare README.md with project build and run instructions | 2 | Bashar Haj | Done |
 
 
-**Sprint 4 Review (status as of 16.12.2026):** The final server and client JAR files were built from commit d5f6f0a and successfully verified with MySQL, two clients and live OCSF broadcast. The four-computer integration test passed on 15.12.2026 at 19:40, with three connected clients, live synchronization and concurrent updates to equipment 101 resulting in one successful update, one conflict and version 2 in MySQL. All six UML diagrams were integrated into the final Visual Paradigm model (commit 037c453). ARCHITECTURE.md section 4.6 was updated with the successful integration test results (commit 2d9404f). Final ZIP preparation and submission verification (S4-10) remain pending.
+**Sprint 4 Review (status as of 16.12.2026):** All Sprint 4 tasks are marked Done. The final server and client JAR files were built from commit d5f6f0a and successfully verified with MySQL, two clients and live OCSF broadcast. The four-computer integration test passed on 15.12.2026 at 19:40, with three connected clients, live synchronization and concurrent updates to equipment 101 resulting in one successful update, one conflict and version 2 in MySQL. All six UML diagrams were integrated into the final Visual Paradigm model (commit 037c453). ARCHITECTURE.md section 4.6 was updated with the successful integration test results (commit 2d9404f). The Assignment 2 submission ZIP was assembled and its contents and checksums verified on 16.12.2026. Moodle submission remains pending.
 
 **Product Backlog Approval:** Approved by Bashar Haj (Product Owner) on 15.12.2026. The backlog items, priorities, owners and phases were reviewed against the Assignment 1 use cases and requirements.
