@@ -202,6 +202,16 @@ SET SESSION innodb_lock_wait_timeout = 5;
 The full-system transaction handler must explicitly roll back the transaction when a lock timeout occurs.
 
 
+**Status names (Assignment 1 and Assignment 2).** The prototype table and the UML model use short status names. They correspond to the resource statuses of Assignment 1 as follows:
+
+| Assignment 1 status | Prototype table and UML model |
+|---|---|
+| Available | `Available` (`EquipmentStatus`, `CrewStatus`) |
+| Reserved to task | `Reserved` (`EquipmentStatus`, `CrewStatus`) |
+| Faulty / Under repair (equipment) | `OutOfService` (`EquipmentStatus`) |
+| Unavailable (personnel) | `Unavailable` (`CrewStatus`). It does not appear in the prototype table, which holds equipment only |
+
+
 ### 4.6 Verification and Test Results
 
 The following tests were executed successfully:
