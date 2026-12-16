@@ -34,7 +34,8 @@
 
 The Product Backlog covers the development work from Assignment 2 through Assignment 3.
 
-Backlog priorities and ownership are proposed for Product Owner review. The actual completion status of each task is recorded in the Sprint Backlog.
+
+Backlog priorities and ownership were reviewed and approved by the Product Owner on 15.12.2026. The actual completion status of each task is recorded in the Sprint Backlog.
 
 | ID | Product Backlog Item | Related Use Cases / Requirements | Owner | Priority | Phase |
 |---|---|---|---|---|---|
@@ -120,14 +121,15 @@ Backlog priorities and ownership are proposed for Product Owner review. The actu
 
 **Sprint Goal:** Complete the JavaFX prototype, real-time OCSF broadcast, UML integration, four-computer testing and Assignment 2 submission.
 
-| Task ID | Product Backlog ID | Task | Estimated Hours | Owner | Status as of 14.12 |
+
+| Task ID | Product Backlog ID | Task | Estimated Hours | Owner | Status as of 16.12.2026 |
 |---|---|---|---|---|---|
 | S4-01 | PB-06 | Complete N1/N2 JavaFX fixes and verify client screens, updates, broadcast and conflict handling | 8 | Ehsan Shbetat | Done |
 | S4-02 | PB-05 | Implement OCSF broadcast and server-client message handling | 6 | Bashar Haj | Done |
 | S4-03 | PB-07 | Refactor the Server Monitor to use control classes only (ECB) and add a database connection check on Start | 5 | Bashar Haj | Done |
 | S4-04 | PB-08 | Integrate the real MySQL EquipmentDAO with the OCSF server and verify database operations with two clients | 6 | Ayman Serhan, Bashar Haj | Done |
-| S4-05 | PB-08 | Build and verify the executable server and client JAR files | 4 | Bashar Haj | In progress |
-| S4-06 | PB-08 | Run four-computer integration and concurrency tests | 6 | All team members | Pending |
+| S4-05 | PB-08 | Build and verify the executable server and client JAR files | 4 | Bashar Haj | Done |
+| S4-06 | PB-08 | Run four-computer integration and concurrency tests | 6 | All team members | Done |
 | S4-07 | PB-02 | Integrate all UML diagrams into G15_Assignment2.vpp | 8 | Silesty Khateb & Bashar Haj| Done |
 | S4-08 | PB-09 | Complete ARCHITECTURE.md and SPRINT_BACKLOG.md | 5 | Silesty Khateb | Done |
 | S4-09 | PB-09 | Review and approve the Product Backlog | 2 | Bashar Haj | Done |
@@ -142,6 +144,6 @@ Backlog priorities and ownership are proposed for Product Owner review. The actu
 | S4-18 | PB-09 | Prepare README.md with project build and run instructions | 2 | Bashar Haj | Done |
 
 
-**Sprint 4 Review:** This sprint is still active as of 14.12.2026. Completed tasks are recorded based on team progress reports. All remaining task statuses must be reviewed at the sprint close and finalized as either Done or Carried over.
+**Sprint 4 Review (status as of 16.12.2026):** The final server and client JAR files were built from commit d5f6f0a and successfully verified with MySQL, two clients and live OCSF broadcast. The four-computer integration test passed on 15.12.2026 at 19:40, with three connected clients, live synchronization and concurrent updates to equipment 101 resulting in one successful update, one conflict and version 2 in MySQL. All six UML diagrams were integrated into the final Visual Paradigm model (commit 037c453). ARCHITECTURE.md section 4.6 was updated with the successful integration test results (commit 2d9404f). Final ZIP preparation and submission verification (S4-10) remain pending.
 
 **Product Backlog Approval:** Approved by Bashar Haj (Product Owner) on 15.12.2026. The backlog items, priorities, owners and phases were reviewed against the Assignment 1 use cases and requirements.
